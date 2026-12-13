@@ -413,6 +413,19 @@ struct EventListView: View {
                         }
                     }
                     Spacer(minLength: 0)
+                    if let meeting = MeetingLink.find(in: event), event.eventStatus != .ended {
+                        Button {
+                            NSWorkspace.shared.open(meeting.url)
+                        } label: {
+                            Label("Join", systemImage: "video.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(Capsule().fill(ink.accent.opacity(0.2)))
+                                .foregroundStyle(ink.accent)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Join on \(meeting.service)")
+                    }
                     VStack(alignment: .trailing, spacing: 2) {
                         if event.isAllDay {
                             Text("All day")

@@ -16,6 +16,11 @@ struct CalendarSettings: View {
                      subtitle: "Today's events and reminders in the notch.", tint: .red) {
             Section {
                 Defaults.Toggle("Show calendar", key: .showCalendar)
+                Picker("Heads-up before events", selection: Binding(get: { Defaults[.meetingHeadsUp] },
+                                                                     set: { Defaults[.meetingHeadsUp] = $0 })) {
+                    Text("Off").tag(0)
+                    ForEach([1, 2, 5, 10, 15], id: \.self) { Text("\($0) min").tag($0) }
+                }
             }
             Section("Calendars") {
                 if calendarManager.calendarAuthorizationStatus != .fullAccess {
