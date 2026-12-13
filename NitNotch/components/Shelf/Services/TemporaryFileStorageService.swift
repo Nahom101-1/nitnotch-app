@@ -2,138 +2,74 @@
 //  TemporaryFileStorageService.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-09-24.
+//  Files NitNotch makes for the Tray (a copied image, a lyric selfie, dropped data, text
+//  saved for a service that only takes files). They live in Application Support, not the
+//  system temp folder, which macOS empties on its own, so a pinned item keeps its file.
+//  Each file gets its own folder, so its name can be anything without clashing.
 //
 
 import Foundation
-import AppKit
-import UniformTypeIdentifiers
 
 enum TempFileType {
     case data(Data, suggestedName: String?)
     case text(String)
-    case url(URL)
 }
 
-class TemporaryFileStorageService {
+final class TemporaryFileStorageService: @unchecked Sendable {
     static let shared = TemporaryFileStorageService()
-    
-    // MARK: - Public Interface
-    
-    /// Creates a temporary file and tracks it for manual cleanup
+
+    /// Where Tray files are kept.
+    let folder: URL
+    /// Where versions before 0.9.2 kept them; their files are still cleaned up from there.
+    private let legacyFolder = URL(fileURLWithPath: NSTemporaryDirectory())
+
+    init(folder: URL? = nil) {
+        self.folder = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NitNotch/Tray Files", isDirectory: true)
+    }
+
     func createTempFile(for type: TempFileType) async -> URL? {
-        return await withCheckedContinuation { continuation in
-            let result = createTempFile(for: type)
-            continuation.resume(returning: result)
-        }
-    }
-    
-    func removeTemporaryFileIfNeeded(at url: URL) {
-        let tempDirectoryPath = URL(fileURLWithPath: NSTemporaryDirectory()).standardizedFileURL.path
-        let tempPrefix = tempDirectoryPath.hasSuffix("/") ? tempDirectoryPath : tempDirectoryPath + "/"
-
-        guard url.standardizedFileURL.path.hasPrefix(tempPrefix) else {
-            print("Attempted to remove temporary file outside temp directory: \(url.path)")
-            return
-        }
-
-        let folderURL = url.deletingLastPathComponent()
-
-        do {
-            try FileManager.default.removeItem(at: url)
-            print("Deleted file: \(url.path)")
-
-            let contents = try FileManager.default.contentsOfDirectory(atPath: folderURL.path)
-            if contents.isEmpty {
-                try FileManager.default.removeItem(at: folderURL)
-                print("Folder was empty, deleted folder: \(folderURL.path)")
-            } else {
-                print("Folder not deleted — it still contains \(contents.count) item(s).")
-            }
-
-        } catch {
-            print("Error: \(error.localizedDescription)")
-        }
-    }
-    
-    // MARK: - Private Implementation
-    
-    private func createTempFile(for type: TempFileType) -> URL? {
-        let tempDir = URL(fileURLWithPath: NSTemporaryDirectory())
-        let uuid = UUID().uuidString
-        
+        let (data, name): (Data, String)
         switch type {
-        case .data(let data, let suggestedName):
-            // suggestedName comes from the drag source; keep only the last component so it can't escape dirURL
-            let baseName = suggestedName.map { ($0 as NSString).lastPathComponent } ?? ""
-            let filename = ["", ".", "..", "/"].contains(baseName) ? ".dat" : baseName
-            let dirURL = tempDir.appendingPathComponent(uuid, isDirectory: true)
-            let fileURL = dirURL.appendingPathComponent(filename)
-            
-            do {
-                try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
-                try data.write(to: fileURL)
-                return fileURL
-            } catch {
-                print("Error: \(error)")
-                return nil
-            }
-            
+        case .data(let bytes, let suggested):
+            // Only a plain file name, never a path
+            let base = suggested.map { ($0 as NSString).lastPathComponent } ?? ""
+            (data, name) = (bytes, ["", ".", "..", "/"].contains(base) ? "Item" : base)
         case .text(let string):
-            let filename = "\(uuid).txt"
-            let dirURL = tempDir.appendingPathComponent(uuid, isDirectory: true)
-            let fileURL = dirURL.appendingPathComponent(filename)
-            
-            guard let data = string.data(using: .utf8) else {
-                print("❌ Failed to convert text to data")
-                return nil
-            }
-            
-            do {
-                try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
-                try data.write(to: fileURL)
-                return fileURL
-            } catch {
-                print("Error: \(error)")
-                return nil
-            }
-            
-        case .url(let url):
-            let filename = "\(url.host ?? uuid).webloc"
-            let dirURL = tempDir.appendingPathComponent(uuid, isDirectory: true)
-            let fileURL = dirURL.appendingPathComponent(filename)
-            
-            let weblocContent = createWeblocContent(for: url)
-            guard let data = weblocContent.data(using: String.Encoding.utf8) else {
-                print("❌ Failed to create webloc data")
-                return nil
-            }
-            
-            do {
-                try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
-                try data.write(to: fileURL)
-                return fileURL
-            } catch {
-                print("Error: \(error)")
-                return nil
-            }
+            (data, name) = (Data(string.utf8), "Text.txt")
+        }
+        let box = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: box, withIntermediateDirectories: true)
+            let file = box.appendingPathComponent(name)
+            try data.write(to: file, options: .atomic)
+            return file
+        } catch {
+            return nil
         }
     }
-    
-    
-    // MARK: - Content Creation Helpers
-    
-    
-    private func createWeblocContent(for url: URL) -> String {
-        return """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-        <plist version="1.0">
-        <dict>
-            <key>URL</key>
-            <string>\(url.absoluteString)</string>
-        </dict>
-        </plist>
-        """
+
+    /// Deletes a file NitNotch made (and its folder); anything elsewhere is left alone.
+    func removeTemporaryFileIfNeeded(at url: URL) {
+        let path = url.standardizedFileURL.path
+        guard [folder, legacyFolder].contains(where: { path.hasPrefix($0.standardizedFileURL.path + "/") }) else { return }
+        let box = url.deletingLastPathComponent()
+        try? FileManager.default.removeItem(at: url)
+        if (try? FileManager.default.contentsOfDirectory(atPath: box.path))?.isEmpty == true,
+           box.standardizedFileURL != folder.standardizedFileURL, box.standardizedFileURL != legacyFolder.standardizedFileURL {
+            try? FileManager.default.removeItem(at: box)
+        }
+    }
+
+    /// Deletes every Tray file except those at `keeping` (paths), with their folders.
+    func sweep(keeping: Set<String>) {
+        let fm = FileManager.default
+        guard let boxes = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+        for box in boxes {
+            let files = (try? fm.contentsOfDirectory(at: box, includingPropertiesForKeys: nil)) ?? []
+            if files.allSatisfy({ !keeping.contains($0.standardizedFileURL.path) }) {
+                try? fm.removeItem(at: box)
+            }
+        }
     }
 }

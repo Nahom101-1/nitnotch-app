@@ -28,6 +28,12 @@ final class ShelfStateViewModel: ObservableObject {
 
     private init() {
         items = ShelfPersistenceService.shared.load()
+        // Files from copies that weren't kept, or items removed while NitNotch was quitting
+        let keep = Set(items.compactMap { item -> String? in
+            guard item.isTemporary, case .file(let bookmark) = item.kind else { return nil }
+            return Bookmark(data: bookmark).resolveURL()?.standardizedFileURL.path
+        })
+        Task.detached(priority: .background) { TemporaryFileStorageService.shared.sweep(keeping: keep) }
     }
 
 

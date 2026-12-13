@@ -1,0 +1,59 @@
+//
+//  TrayFilesTests.swift
+//  NitNotchTests
+//
+
+import XCTest
+@testable import NitNotch
+
+final class TrayFilesTests: XCTestCase {
+    private var folder: URL!
+    private var storage: TemporaryFileStorageService!
+
+    override func setUp() {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("tray-files-\(UUID().uuidString)")
+        storage = TemporaryFileStorageService(folder: folder)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testFilesGetTheirNameAndCanBeRemoved() async throws {
+        let made = await storage.createTempFile(for: .data(Data([1, 2]), suggestedName: "../../etc/Photo.png"))
+        let file = try XCTUnwrap(made)
+        XCTAssertEqual(file.lastPathComponent, "Photo.png", "only the name, never a path")
+        XCTAssertTrue(file.path.hasPrefix(folder.path))
+        storage.removeTemporaryFileIfNeeded(at: file)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path))
+    }
+
+    func testNeverDeletesOutsideItsFolder() throws {
+        let outside = FileManager.default.temporaryDirectory.deletingLastPathComponent().appendingPathComponent("keep-\(UUID().uuidString).txt")
+        try "x".write(to: outside, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        storage.removeTemporaryFileIfNeeded(at: outside)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
+    }
+
+    func testSweepKeepsOnlyWhatItemsStillUse() async throws {
+        let keptFile = await storage.createTempFile(for: .text("keep"))
+        let droppedFile = await storage.createTempFile(for: .text("drop"))
+        let kept = try XCTUnwrap(keptFile)
+        let dropped = try XCTUnwrap(droppedFile)
+        storage.sweep(keeping: [kept.standardizedFileURL.path])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dropped.path))
+    }
+
+    @MainActor
+    func testSavedItemsStillDecode() throws {
+        // As written by versions before the Tray: no source, date or pin
+        let json = #"[{"id":"6F1D3C1A-1B2C-4D5E-8F90-123456789ABC","kind":{"type":"text","value":"hello"},"isTemporary":false}]"#
+        let items = try JSONDecoder().decode([ShelfItem].self, from: Data(json.utf8))
+        XCTAssertEqual(items.first?.kind, .text(string: "hello"))
+        XCTAssertEqual(items.first?.source, .dropped)
+        let again = try JSONDecoder().decode([ShelfItem].self, from: JSONEncoder().encode(items))
+        XCTAssertEqual(again.first?.kind, .text(string: "hello"))
+    }
+}
