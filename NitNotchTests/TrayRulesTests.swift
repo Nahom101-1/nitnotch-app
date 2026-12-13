@@ -61,4 +61,12 @@ final class TrayRulesTests: XCTestCase {
         XCTAssertEqual(items.first?.source, .dropped)
         XCTAssertEqual(items.first?.pinned, false)
     }
+
+    func testPinnedFirstThenNewestAndSearch() {
+        let items = [text("deploy script", .copied, ago: 500, pinned: true), text("lunch at noon", .copied, ago: 10),
+                     text("git push", .copied, ago: 100)]
+        XCTAssertEqual(TrayRules.ordered(items, filter: .all).map(\.displayName), ["deploy script", "lunch at noon", "git push"])
+        XCTAssertEqual(TrayRules.ordered(items, filter: .all, search: "GIT").map(\.displayName), ["git push"])
+        XCTAssertTrue(TrayRules.ordered(items, filter: .all, search: "nothing").isEmpty)
+    }
 }

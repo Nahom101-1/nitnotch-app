@@ -109,6 +109,9 @@ class NotchWindow: NSPanel {
     
     private var observers: Set<AnyCancellable> = []
     
-    override var canBecomeKey: Bool { false }
+    /// The notch never takes the keyboard from the app you're in, except while you're
+    /// typing in one of its fields (the Tray's search); closing the notch hands it back.
+    static var acceptsKeyboard = false
+    override var canBecomeKey: Bool { Self.acceptsKeyboard }
     override var canBecomeMain: Bool { false }
 }

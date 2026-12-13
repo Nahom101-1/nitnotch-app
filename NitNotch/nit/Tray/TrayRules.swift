@@ -117,8 +117,22 @@ enum TrayRules {
         rememberCopies ? items : items.filter { $0.source != .copied || $0.pinned }
     }
 
-    /// Newest first, for display.
-    static func ordered(_ items: [ShelfItem], filter: TrayFilter) -> [ShelfItem] {
-        items.filter(filter.matches).sorted { $0.addedAt > $1.addedAt }
+    /// Pinned first, then newest first, matching the search if there is one.
+    static func ordered(_ items: [ShelfItem], filter: TrayFilter, search: String = "") -> [ShelfItem] {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        return items.filter(filter.matches)
+            .filter { query.isEmpty || matches($0, query) }
+            .sorted { $0.pinned != $1.pinned ? $0.pinned : $0.addedAt > $1.addedAt }
+    }
+
+    /// Searches the text of copies and links and the names of files.
+    static func matches(_ item: ShelfItem, _ query: String) -> Bool {
+        let haystack: String
+        switch item.kind {
+        case .text(let string): haystack = string
+        case .link(let url): haystack = url.absoluteString
+        case .file: haystack = item.displayName
+        }
+        return haystack.localizedStandardContains(query)
     }
 }

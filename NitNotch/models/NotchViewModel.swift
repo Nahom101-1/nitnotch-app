@@ -230,6 +230,7 @@ class NotchViewModel: NSObject, ObservableObject {
             self.closedNotchSize = self.notchSize
             self.notchState = .closed
             self.isPeeking = false
+            NotchWindow.acceptsKeyboard = false
             self.isBatteryPopoverActive = false
             self.coordinator.sneakPeek.show = false
             self.edgeAutoOpenActive = false

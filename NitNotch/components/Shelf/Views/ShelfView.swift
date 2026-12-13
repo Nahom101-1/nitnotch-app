@@ -18,6 +18,10 @@ struct ShelfView: View {
     @StateObject private var quickLookService = QuickLookService()
     @ObservedObject private var music = MusicManager.shared
     @State private var filter: TrayFilter = .all
+    @State private var search = ""
+    @State private var searching = false
+    @State private var window: NSWindow?
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: NitTheme.Space.s) {
@@ -33,6 +37,8 @@ struct ShelfView: View {
             }
         }
         .padding(.top, NitTheme.Space.xs)
+        .background(WindowReader(window: $window))
+        .onDisappear { if searching { endSearch() } }
         // Bind Quick Look to the selection
         .onChange(of: selection.selectedIDs) {
             updateQuickLookSelection()
@@ -66,6 +72,7 @@ struct ShelfView: View {
                 .buttonStyle(.plain)
             }
             Spacer()
+            searchField(ink: ink)
             if tvm.items.contains(where: { !$0.pinned }) {
                 Button {
                     selection.clear()
@@ -80,6 +87,54 @@ struct ShelfView: View {
             }
         }
         .animation(NitMotion.quick, value: availableFilters)
+        .animation(NitMotion.quick, value: searching)
+    }
+
+    /// A magnifier that opens into a field. Only while it's open may the notch take the keyboard.
+    @ViewBuilder
+    private func searchField(ink: CoverPalette) -> some View {
+        if searching {
+            HStack(spacing: 4) {
+                Image(systemName: "magnifyingglass").font(.system(size: 10, weight: .semibold))
+                TextField("Search", text: $search)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11))
+                    .frame(width: 120)
+                    .focused($searchFocused)
+                    .onSubmit { if let first = TrayRules.ordered(tvm.items, filter: filter, search: search).first { TrayActions.copy(first) } }
+                Button { endSearch() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 10)) }
+                    .buttonStyle(.plain)
+            }
+            .foregroundStyle(ink.secondaryText)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Capsule().fill(ink.surface))
+            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)))
+        } else if tvm.items.count > 1 {
+            Button { beginSearch() } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(ink.secondaryText)
+                    .padding(4)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Search the Tray")
+        }
+    }
+
+    private func beginSearch() {
+        NotchWindow.acceptsKeyboard = true
+        searching = true
+        window?.makeKey()
+        DispatchQueue.main.async { searchFocused = true }
+    }
+
+    private func endSearch() {
+        search = ""
+        searching = false
+        searchFocused = false
+        NotchWindow.acceptsKeyboard = false
+        window?.resignKey()
     }
 
     // MARK: - Cards
@@ -93,8 +148,13 @@ struct ShelfView: View {
 
     @ViewBuilder
     private var content: some View {
-        let shown = TrayRules.ordered(tvm.items, filter: filter)
-        if shown.isEmpty {
+        let shown = TrayRules.ordered(tvm.items, filter: filter, search: search)
+        if shown.isEmpty && !search.isEmpty {
+            Text("Nothing matches \u{201C}\(search)\u{201D}.")
+                .font(.system(size: 12))
+                .foregroundStyle(music.ink.secondaryText)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        } else if shown.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text(vm.dragDetectorTargeting ? "Let go to keep it here." : "Nothing here yet.")
                     .font(NitTheme.titleSerif(NitTheme.Size.heading))
@@ -137,5 +197,20 @@ struct ShelfView: View {
             return nil
         }
         if !urls.isEmpty { quickLookService.updateSelection(urls: urls) }
+    }
+}
+
+/// The window a view is in, for the few things SwiftUI can't do (making it key).
+private struct WindowReader: NSViewRepresentable {
+    @Binding var window: NSWindow?
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { window = view.window }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        if window !== view.window { DispatchQueue.main.async { window = view.window } }
     }
 }
