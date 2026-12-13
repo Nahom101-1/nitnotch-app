@@ -20,7 +20,6 @@ struct VinylBloomPlayer: View {
     @Default(.enableLyrics) private var enableLyrics
     @Default(.playerOpenCount) private var openCount
     @Default(.playerStyle) private var style
-    @Default(.listeningLog) private var listeningLog
     /// Lyrics mode swaps the title and controls for the words.
     @State private var showLyrics = false
     @Namespace private var glassSpace
@@ -245,8 +244,17 @@ struct VinylBloomPlayer: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            if openCount >= Self.hintOpens, listeningLog {
-                TodayStrip()
+            if let next = spotify.nextUp, openCount >= Self.hintOpens {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text("Next").nitLabel(palette.secondaryText, size: 8)
+                    Text(next.artist.isEmpty ? next.title : "\(next.title) — \(next.artist)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.secondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(maxWidth: 220, alignment: .trailing)
+                .transition(.opacity)
             }
             Button {
                 showLyrics.toggle()

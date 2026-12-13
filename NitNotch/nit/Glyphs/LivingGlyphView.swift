@@ -244,7 +244,8 @@ enum FocusTimerGlyph {
     struct Left: View {
         @ObservedObject var focus = FocusTimerManager.shared
         var body: some View {
-            GlyphClock { _ in
+            // The ring moves a hair per second; ticking it at the glyph clock's 12 fps was waste
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
                 FocusRing(progress: focus.justFinished ? 0 : focus.progressRemaining(), lineWidth: 2)
                     .padding(1)
                     .opacity(focus.isPaused ? 0.5 : 1)
@@ -615,7 +616,8 @@ struct FocusRing: View {
         let ring = music.timerRing
         ZStack {
             if music.isMusicActive {
-                Image(nsImage: music.albumArt)
+                // The small prepared copy: scaling the full cover into 20 pt cost real CPU
+                Image(nsImage: music.coverRender?.thumbnail ?? music.albumArt)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .clipShape(Circle())

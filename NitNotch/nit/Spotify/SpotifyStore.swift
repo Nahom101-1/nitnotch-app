@@ -19,6 +19,15 @@ final class SpotifyStore: ObservableObject {
     @Published private(set) var isLoved = false
     /// Why the last save to Liked Songs failed, in words for a tooltip; nil once one works.
     @Published private(set) var lastFailure: String?
+    /// The song after this one in Spotify's queue, when connected.
+    @Published private(set) var nextUp: NextTrack?
+    /// Connected before "Next up" existed: the sign-in lacks the queue permission.
+    @Published private(set) var queueNeedsReconnect = false
+
+    struct NextTrack: Equatable {
+        let title: String
+        let artist: String
+    }
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -89,12 +98,37 @@ final class SpotifyStore: ObservableObject {
         trackURI = nil
         isLoved = false
         lastFailure = nil
+        nextUp = nil
         guard bundle == "com.spotify.client",
               let result = try? await AppleScriptHelper.execute("tell application \"Spotify\" to return id of current track"),
               let uri = result.stringValue, uri.hasPrefix("spotify:track:")
         else { return }
         trackURI = uri
         await refreshLoved()
+        await refreshQueue()
+    }
+
+    /// The next song in Spotify's queue.
+    private func refreshQueue() async {
+        guard SpotifyAuth.shared.isConnected, let uri = trackURI else { return }
+        do {
+            let data = try await send("GET", path: "/me/player/queue", uri: nil)
+            guard trackURI == uri else { return }
+            nextUp = Self.decodeNextUp(data)
+            queueNeedsReconnect = false
+        } catch SpotifyError.http(let code) where code == 401 || code == 403 {
+            queueNeedsReconnect = true
+        } catch {
+            // Offline or rate-limited: no "Next up" this time
+        }
+    }
+
+    nonisolated static func decodeNextUp(_ data: Data) -> NextTrack? {
+        struct Artist: Decodable { let name: String }
+        struct Item: Decodable { let name: String; let artists: [Artist]? }
+        struct Queue: Decodable { let queue: [Item] }
+        guard let first = (try? JSONDecoder().decode(Queue.self, from: data))?.queue.first else { return nil }
+        return NextTrack(title: first.name, artist: first.artists?.map(\.name).joined(separator: ", ") ?? "")
     }
 
     private func refreshLoved() async {
@@ -109,9 +143,9 @@ final class SpotifyStore: ObservableObject {
     }
 
     @discardableResult
-    private func send(_ method: String, path: String, uri: String, retry: Bool = true) async throws -> Data {
+    private func send(_ method: String, path: String, uri: String?, retry: Bool = true) async throws -> Data {
         var components = URLComponents(string: "https://api.spotify.com/v1" + path)!
-        components.queryItems = [URLQueryItem(name: "uris", value: uri)]
+        if let uri { components.queryItems = [URLQueryItem(name: "uris", value: uri)] }
         var request = URLRequest(url: components.url!)
         request.httpMethod = method
         request.setValue("Bearer \(try await SpotifyAuth.shared.validToken())", forHTTPHeaderField: "Authorization")

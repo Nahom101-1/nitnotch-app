@@ -308,7 +308,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         TrackChangeFlash.shared.start()
         SpotifyStore.shared.start()
         ClosedLyricsModel.shared.start()
-        ListeningLog.shared.start()
         Metrics.shared.start()
         LicenceStore.shared.start()
         ClipboardWatcher.shared.start()

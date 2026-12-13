@@ -9,177 +9,8 @@
 import Defaults
 import SwiftUI
 
-struct Config: Equatable {
-    //    var count: Int = 10  // 3 days past + today + 7 days future
-    var past: Int = 7
-    var future: Int = 14
-    var steps: Int = 1  // Each step is one day
-    var spacing: CGFloat = 0
-    var showsText: Bool = true
-    var offset: Int = 2  // Number of dates to the left of the selected date
-}
-
-struct WheelPicker: View {
-    @EnvironmentObject var vm: NotchViewModel
-    @ObservedObject private var music = MusicManager.shared
-    @Binding var selectedDate: Date
-    @State private var scrollPosition: Int?
-    @State private var haptics: Bool = false
-    @State private var byClick: Bool = false
-    let config: Config
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: config.spacing) {
-                let spacerNum = config.offset
-                let dateCount = totalDateItems()
-                let totalItems = dateCount + 2 * spacerNum
-                ForEach(0..<totalItems, id: \.self) { index in
-                    if index < spacerNum || index >= spacerNum + dateCount {
-                        // Leading/trailing spacers sized to match a date cell
-                        Spacer()
-                            .frame(width: 24, height: 24)
-                            .id(index)
-                    } else {
-                        let date = dateForItemIndex(index: index, spacerNum: spacerNum)
-                        let isSelected = Calendar.current.isDate(date, inSameDayAs: selectedDate)
-                        dateButton(date: date, isSelected: isSelected, id: index) {
-                            selectedDate = date
-                            byClick = true
-                            withAnimation(NitMotion.quick) {
-                                scrollPosition = index
-                            }
-                            if Defaults[.enableHaptics] {
-                                haptics.toggle()
-                            }
-                        }
-                    }
-                }
-            }
-            .frame(height: 50)
-            .scrollTargetLayout()
-        }
-        .scrollIndicators(.never)
-        .scrollPosition(id: $scrollPosition, anchor: .center)
-        .scrollTargetBehavior(.viewAligned)  // Ensures scroll view snaps the centered view
-        .safeAreaPadding(.horizontal)
-        .sensoryFeedback(.alignment, trigger: haptics)
-        .onChange(of: scrollPosition) { oldValue, newValue in
-            if !byClick {
-                handleScrollChange(newValue: newValue, config: config)
-            } else {
-                byClick = false
-            }
-        }
-        .onAppear {
-            scrollToToday(config: config)
-        }
-        // When parent updates the bound selectedDate (e.g., view reopen), center the wheel on it
-        .onChange(of: selectedDate) { _, newValue in
-            let targetIndex = indexForDate(newValue)
-            if scrollPosition != targetIndex {
-                byClick = true
-                withAnimation(NitMotion.quick) {
-                    scrollPosition = targetIndex
-                }
-            }
-        }
-    }
-
-    private func dateButton(
-        date: Date, isSelected: Bool, id: Int, onClick: @escaping () -> Void
-    ) -> some View {
-        let isToday = Calendar.current.isDateInToday(date)
-        return Button(action: onClick) {
-            VStack(spacing: NitTheme.Space.xs) {
-                dayText(date: dateToString(for: date), isToday: isToday, isSelected: isSelected)
-                dateCircle(date: date, isToday: isToday, isSelected: isSelected)
-            }
-            .padding(.vertical, NitTheme.Space.xs)
-            .padding(.horizontal, NitTheme.Space.xs)
-            .background(
-                RoundedRectangle(cornerRadius: NitTheme.Radius.medium, style: .continuous)
-                    .fill(isSelected ? music.ink.surface : .clear)
-            )
-        }
-        .buttonStyle(PlainButtonStyle())
-        .id(id)
-    }
-
-    private func dayText(date: String, isToday: Bool, isSelected: Bool) -> some View {
-        Text(date)
-            .font(NitTheme.mono(9, medium: true))
-            .textCase(.uppercase)
-            .foregroundStyle(isSelected ? music.ink.primaryText : music.ink.secondaryText)
-    }
-
-    private func dateCircle(date: Date, isToday: Bool, isSelected: Bool) -> some View {
-        let ink = music.ink
-        return ZStack {
-            Circle()
-                .fill(isToday ? ink.accent : .clear)
-                .frame(width: 22, height: 22)
-            Text("\(date.date)")
-                .font(.system(size: NitTheme.Size.body, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(isToday ? ink.onAccent : isSelected ? ink.primaryText : ink.secondaryText)
-        }
-    }
-
-    func handleScrollChange(newValue: Int?, config: Config) {
-        guard let newIndex = newValue else { return }
-        let spacerNum = config.offset
-        let dateCount = totalDateItems()
-        guard (spacerNum..<(spacerNum + dateCount)).contains(newIndex) else { return }
-        let date = dateForItemIndex(index: newIndex, spacerNum: spacerNum)
-        if !Calendar.current.isDate(date, inSameDayAs: selectedDate) {
-            selectedDate = date
-            if Defaults[.enableHaptics] {
-                haptics.toggle()
-            }
-        }
-    }
-
-    private func scrollToToday(config: Config) {
-        let today = Date()
-        byClick = true
-        scrollPosition = indexForDate(today)
-        selectedDate = today
-    }
-
-    // MARK: - Index/Date mapping with steps and spacers
-    private func indexForDate(_ date: Date) -> Int {
-        let spacerNum = config.offset
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        let startDate = cal.startOfDay(for: cal.date(byAdding: .day, value: -config.past, to: today) ?? today)
-        let target = cal.startOfDay(for: date)
-        let days = cal.dateComponents([.day], from: startDate, to: target).day ?? 0
-        let stepIndex = max(0, min(days / max(config.steps, 1), totalDateItems() - 1))
-        return spacerNum + stepIndex
-    }
-
-    private func dateForItemIndex(index: Int, spacerNum: Int) -> Date {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        let startDate = cal.date(byAdding: .day, value: -config.past, to: today) ?? today
-        let stepIndex = index - spacerNum
-        return cal.date(byAdding: .day, value: stepIndex * max(config.steps, 1), to: startDate) ?? today
-    }
-
-    private func totalDateItems() -> Int {
-        let range = config.past + config.future
-        let step = max(config.steps, 1)
-        return Int(ceil(Double(range) / Double(step))) + 1
-    }
-
-    private func dateToString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "E"
-        return formatter.string(from: date)
-    }
-}
-
+/// The Calendar tab: the month and a week to pick a day from on the left, that day's
+/// events and reminders filling the right.
 struct CalendarView: View {
     @EnvironmentObject var vm: NotchViewModel
     @ObservedObject private var calendarManager = CalendarManager.shared
@@ -187,62 +18,103 @@ struct CalendarView: View {
     @State private var selectedDate = Date()
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: NitTheme.Space.s) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(selectedDate.formatted(.dateTime.month(.abbreviated)))
-                        .font(NitTheme.titleSerif(24))
-                        .foregroundStyle(music.ink.primaryText)
+        let ink = music.ink
+        HStack(alignment: .top, spacing: NitTheme.Space.l) {
+            VStack(alignment: .leading, spacing: NitTheme.Space.s) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(selectedDate.formatted(.dateTime.month(.wide)))
+                        .font(NitTheme.titleSerif(22))
+                        .foregroundStyle(ink.primaryText)
                     Text(selectedDate.formatted(.dateTime.year()))
                         .font(NitTheme.mono(NitTheme.Size.caption))
-                        .foregroundStyle(music.ink.secondaryText)
+                        .foregroundStyle(ink.secondaryText)
+                    Spacer(minLength: 0)
+                    weekButton("chevron.left", by: -1)
+                    weekButton("chevron.right", by: 1)
                 }
-                .frame(minWidth: 44, alignment: .leading)
-
-                // Days fade out at the edges, over black or cover colour alike
-                WheelPicker(selectedDate: $selectedDate, config: Config())
-                    .mask(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: .black, location: 0.12),
-                                .init(color: .black, location: 0.88),
-                                .init(color: .clear, location: 1),
-                            ],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    )
+                WeekStrip(selectedDate: $selectedDate)
+                if !Calendar.current.isDateInToday(selectedDate) {
+                    Button("Today") { selectedDate = Date() }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(ink.accent)
+                }
             }
+            .frame(width: 196)
 
-            let filteredEvents = EventListView.filteredEvents(
-                events: calendarManager.events
-            )
-            if filteredEvents.isEmpty {
-                EmptyEventsView(selectedDate: selectedDate)
-                Spacer(minLength: 0)
-            } else {
-                EventListView(events: calendarManager.events)
+            Group {
+                if EventListView.filteredEvents(events: calendarManager.events).isEmpty {
+                    EmptyEventsView(selectedDate: selectedDate)
+                } else {
+                    EventListView(events: calendarManager.events)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .listRowBackground(Color.clear)
-        .frame(height: 120)
+        .padding(.top, NitTheme.Space.xs)
         .onChange(of: selectedDate) {
-            Task {
-                await calendarManager.updateCurrentDate(selectedDate)
-            }
+            Task { await calendarManager.updateCurrentDate(selectedDate) }
         }
         .onChange(of: vm.notchState) { _, _ in
-            Task {
-                await calendarManager.updateCurrentDate(Date.now)
-                selectedDate = Date.now
-            }
+            selectedDate = Date()
         }
         .onAppear {
-            Task {
-                await calendarManager.updateCurrentDate(Date.now)
-                selectedDate = Date.now
+            Task { await calendarManager.updateCurrentDate(Date()) }
+            selectedDate = Date()
+        }
+    }
+
+    private func weekButton(_ symbol: String, by weeks: Int) -> some View {
+        Button {
+            selectedDate = Calendar.current.date(byAdding: .weekOfYear, value: weeks, to: selectedDate) ?? selectedDate
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(music.ink.secondaryText)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(weeks < 0 ? "Previous week" : "Next week")
+    }
+}
+
+/// Seven days of the selected date's week; today is marked, the selection is filled.
+struct WeekStrip: View {
+    @Binding var selectedDate: Date
+    @ObservedObject private var music = MusicManager.shared
+
+    static func days(around date: Date, calendar: Calendar = .current) -> [Date] {
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: date) else { return [date] }
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: week.start) }
+    }
+
+    var body: some View {
+        let ink = music.ink
+        HStack(spacing: 0) {
+            ForEach(Self.days(around: selectedDate), id: \.self) { day in
+                let selected = Calendar.current.isDate(day, inSameDayAs: selectedDate)
+                let today = Calendar.current.isDateInToday(day)
+                Button { selectedDate = day } label: {
+                    VStack(spacing: 3) {
+                        Text(day.formatted(.dateTime.weekday(.narrow)))
+                            .font(NitTheme.mono(9))
+                            .foregroundStyle(ink.secondaryText)
+                        Text(day.formatted(.dateTime.day()))
+                            .font(.system(size: 13, weight: selected || today ? .bold : .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(selected ? ink.onAccent : today ? ink.accent : ink.primaryText)
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(selected ? ink.accent : .clear))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
             }
         }
+        .animation(NitMotion.quick, value: selectedDate)
     }
 }
 
@@ -251,14 +123,14 @@ struct EmptyEventsView: View {
     @ObservedObject private var music = MusicManager.shared
 
     var body: some View {
-        VStack(spacing: NitTheme.Space.xs) {
+        VStack(alignment: .leading, spacing: NitTheme.Space.xs) {
             Text(Calendar.current.isDateInToday(selectedDate) ? "Nothing on today." : "Nothing planned.")
                 .font(NitTheme.titleSerif(NitTheme.Size.heading))
                 .foregroundStyle(music.ink.primaryText)
             Text("Free time")
                 .nitLabel(music.ink.secondaryText)
         }
-        .padding(.top, NitTheme.Space.s)
+        .padding(.top, NitTheme.Space.m)
     }
 }
 

@@ -105,8 +105,20 @@ extension CoverPalette {
 
 extension MusicManager {
     /// The focus timer's ring: opposite the cover while music plays, violet otherwise.
+    /// Worked out once per cover, not on every redraw.
     var timerRing: Color {
-        guard isMusicActive, let clusters = coverRender?.clusters, !clusters.isEmpty else { return NitTheme.orchid }
-        return Color(nsColor: CoverPalette.contrast(for: clusters))
+        guard isMusicActive, let render = coverRender, !render.clusters.isEmpty else { return NitTheme.orchid }
+        let key = render.source
+        if let cached = TimerRingCache.colour, TimerRingCache.key == key { return cached }
+        let colour = Color(nsColor: CoverPalette.contrast(for: render.clusters))
+        TimerRingCache.key = key
+        TimerRingCache.colour = colour
+        return colour
     }
+}
+
+@MainActor
+private enum TimerRingCache {
+    static var key: ObjectIdentifier?
+    static var colour: Color?
 }

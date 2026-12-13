@@ -81,11 +81,10 @@ struct MusicSettings: View {
                 Defaults.Toggle("Gestures on the closed notch", key: .musicGestures)
                 Defaults.Toggle("Show the new title when the song changes", key: .trackChangeFlash)
                 Defaults.Toggle("Quiet during calls", key: .quietDuringCalls)
-                Defaults.Toggle("Today's soundtrack", key: .listeningLog)
             } header: {
                 Text("While you listen")
             } footer: {
-                Text("Two-finger swipe skips tracks, ⌥ + scroll changes the volume, long-press loves the song. Quiet during calls holds the new-title flash while an app uses the microphone. Today's soundtrack keeps a list of the day's songs on this Mac only.")
+                Text("Two-finger swipe skips tracks, ⌥ + scroll changes the volume, long-press loves the song. Quiet during calls holds the new-title flash while an app uses the microphone.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -141,6 +140,7 @@ struct MusicSettings: View {
 /// Connect your own Spotify app, so the heart and long-press save to Liked Songs.
 private struct SpotifySection: View {
     @ObservedObject var auth = SpotifyAuth.shared
+    @ObservedObject var store = SpotifyStore.shared
     @Default(.spotifyClientID) var clientID
 
     private var hasClientID: Bool { !clientID.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -154,6 +154,18 @@ private struct SpotifySection: View {
                     Spacer()
                     Button("Disconnect") { auth.disconnect() }
                         .nitGlassButton()
+                }
+                if store.queueNeedsReconnect {
+                    HStack {
+                        Text("Reconnect to see what's next in the player.")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Reconnect") {
+                            auth.disconnect()
+                            auth.connect()
+                        }
+                        .nitGlassButton(prominent: true)
+                    }
                 }
             } else {
                 TextField("Client ID", text: $clientID, prompt: Text("From developer.spotify.com"))

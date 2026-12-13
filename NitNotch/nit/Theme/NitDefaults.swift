@@ -27,8 +27,6 @@ extension Defaults.Keys {
     static let playerOpenCount = Key<Int>("playerOpenCount", default: 0)
     /// Hold back the track-change flash while the microphone is in use (calls, meetings).
     static let quietDuringCalls = Key<Bool>("quietDuringCalls", default: true)
-    /// Keep a private, on-device list of today's songs.
-    static let listeningLog = Key<Bool>("listeningLog", default: true)
     /// What the closed notch shows while music plays (lyrics, when on, take precedence).
     static let closedNowPlaying = Key<ClosedNowPlaying>("closedNowPlaying", default: .record)
     /// How the open player looks: a record from a sleeve, the cover alone, or lyrics first.

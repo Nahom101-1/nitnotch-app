@@ -34,7 +34,8 @@ final class SpotifyAuth: NSObject, ObservableObject {
     static let shared = SpotifyAuth()
 
     static let redirectURI = "nitnotch://spotify-callback"
-    private static let scopes = "user-library-read user-library-modify"
+    /// Liked Songs, plus reading the queue for "Next up".
+    static let scopes = "user-library-read user-library-modify user-read-playback-state user-read-currently-playing"
     private static let service = "com.nahom101.nitnotch.spotify"
     private static let refreshAccount = "refreshToken"
 
