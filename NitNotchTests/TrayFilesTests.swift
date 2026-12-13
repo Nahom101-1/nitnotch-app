@@ -57,3 +57,21 @@ final class TrayFilesTests: XCTestCase {
         XCTAssertEqual(again.first?.kind, .text(string: "hello"))
     }
 }
+
+@MainActor
+final class TraySavingTests: XCTestCase {
+    func testSavesAndLoadsAndSurvivesADamagedItem() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("tray-\(UUID().uuidString)/items.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let store = ShelfPersistenceService(file: file)
+        store.save([ShelfItem(kind: .text(string: "one")), ShelfItem(kind: .link(url: URL(string: "https://a.b")!))])
+        store.flush()
+        XCTAssertEqual(store.load().map(\.kind), [.text(string: "one"), .link(url: URL(string: "https://a.b")!)])
+
+        // One item damaged by hand: the other still loads
+        var json = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [[String: Any]]
+        json[0]["kind"] = ["type": "nonsense"]
+        try JSONSerialization.data(withJSONObject: json).write(to: file)
+        XCTAssertEqual(store.load().map(\.kind), [.link(url: URL(string: "https://a.b")!)])
+    }
+}

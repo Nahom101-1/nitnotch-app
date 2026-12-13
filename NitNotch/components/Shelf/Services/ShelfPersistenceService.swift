@@ -2,81 +2,63 @@
 //  ShelfPersistenceService.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-09-24.
+//  Saves the Tray to Application Support/NitNotch/Shelf/items.json. One damaged item
+//  doesn't lose the rest: items are read one by one if the whole file doesn't decode.
 //
 
 import Foundation
 
-// Access model types
-@_exported import struct Foundation.URL
-
-
-final class ShelfPersistenceService {
+final class ShelfPersistenceService: @unchecked Sendable {
     static let shared = ShelfPersistenceService()
 
-    private let fileURL: URL
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
+    private let file: URL
+    /// Writes happen in order, off the main thread.
+    private let queue = DispatchQueue(label: "com.nahom101.nitnotch.tray-save", qos: .utility)
 
-    private init() {
-        let fm = FileManager.default
-        let support = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        if let support { Migrations.copyShelfDirectory(in: support) }
-        let dir = (support ?? fm.temporaryDirectory).appendingPathComponent("NitNotch", isDirectory: true).appendingPathComponent("Shelf", isDirectory: true)
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("items.json")
-        encoder.outputFormatting = [.prettyPrinted]
+    init(file: URL? = nil) {
+        if let file {
+            self.file = file
+        } else {
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            Migrations.copyShelfDirectory(in: support)
+            self.file = support.appendingPathComponent("NitNotch/Shelf/items.json")
+        }
+        try? FileManager.default.createDirectory(at: self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    }
+
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-    }
+        encoder.outputFormatting = .prettyPrinted
+        return encoder
+    }()
 
+    @MainActor
     func load() -> [ShelfItem] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
-        
-        // Try to decode as array first (normal case)
-        if let items = try? decoder.decode([ShelfItem].self, from: data) {
-            return items
-        }
-        
-        // If array decoding fails, try to decode individual items
-        do {
-            // Parse as JSON array to get individual item data
-            guard let jsonArray = try JSONSerialization.jsonObject(with: data) as? [Any] else {
-                print("⚠️ Shelf persistence file is not a valid JSON array")
-                return []
-            }
-            
-            var validItems: [ShelfItem] = []
-            var failedCount = 0
-            
-            for (index, jsonItem) in jsonArray.enumerated() {
-                do {
-                    let itemData = try JSONSerialization.data(withJSONObject: jsonItem)
-                    let item = try decoder.decode(ShelfItem.self, from: itemData)
-                    validItems.append(item)
-                } catch {
-                    failedCount += 1
-                    print("⚠️ Failed to decode shelf item at index \(index): \(error.localizedDescription)")
-                }
-            }
-            
-            if failedCount > 0 {
-                print("📦 Successfully loaded \(validItems.count) shelf items, discarded \(failedCount) corrupted items")
-            }
-            
-            return validItems
-        } catch {
-            print("❌ Failed to parse shelf persistence file: \(error.localizedDescription)")
-            return []
+        guard let data = try? Data(contentsOf: file) else { return [] }
+        if let items = try? Self.decoder.decode([ShelfItem].self, from: data) { return items }
+        // Something in there doesn't decode: keep every item that does
+        guard let entries = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return [] }
+        return entries.compactMap { entry in
+            (try? JSONSerialization.data(withJSONObject: entry)).flatMap { try? Self.decoder.decode(ShelfItem.self, from: $0) }
         }
     }
 
+    @MainActor
     func save(_ items: [ShelfItem]) {
-        do {
-            let data = try encoder.encode(items)
-            try data.write(to: fileURL, options: Data.WritingOptions.atomic)
-        } catch {
-            print("Failed to save shelf items: \(error.localizedDescription)")
-        }
+        guard let data = try? Self.encoder.encode(items) else { return }
+        let file = file
+        queue.async { try? data.write(to: file, options: .atomic) }
+    }
+
+    /// Waits for pending writes (at quit, and in tests).
+    func flush() {
+        queue.sync {}
     }
 }
