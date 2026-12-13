@@ -17,7 +17,7 @@ import TelemetryDeck
 /// Things worth counting to learn which parts of the notch get used.
 enum UsageCounter: String, CaseIterable {
     case notchOpens, peeks, tabHome, tabShelf, tabCalendar, tabClips
-    case shelfDrops, screenshotsHeld, downloadsHeld, clipsRecopied, timersStarted, meetingsJoined
+    case shelfDrops, screenshotsHeld, downloadsHeld, clipsRecopied, timersStarted, meetingsJoined, selfiesTaken
     case agentAlerts, terminalAlerts, ciAlerts, unreadAlerts
 }
 

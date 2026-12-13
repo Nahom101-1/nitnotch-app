@@ -175,4 +175,26 @@ final class WebsiteRenders: XCTestCase {
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         try save(row, "tray")
     }
+
+    func testSelfieCard() throws {
+        playSample(title: "Low Tide", artist: "Maren Vale", album: "Harbour Lights", art: tidePool)
+        // A drawn stand-in for the photo: a silhouette by a window
+        let w = 1200, h = 1200
+        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let sky = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                             colors: [NSColor(srgbRed: 0.98, green: 0.78, blue: 0.62, alpha: 1).cgColor,
+                                      NSColor(srgbRed: 0.42, green: 0.55, blue: 0.78, alpha: 1).cgColor] as CFArray, locations: [0, 1])!
+        ctx.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 0, y: h), options: [])
+        ctx.setFillColor(NSColor(srgbRed: 0.13, green: 0.12, blue: 0.2, alpha: 1).cgColor)
+        ctx.fillEllipse(in: CGRect(x: 430, y: 520, width: 340, height: 400))
+        ctx.fillEllipse(in: CGRect(x: 220, y: -260, width: 760, height: 760))
+        let photo = ctx.makeImage()!
+        let music = MusicManager.shared
+        let song = SelfieCard.Song(title: "Low Tide", artist: "Maren Vale", lyric: "So the city could hear us sing",
+                                   cover: tidePool, grade: music.auraColors.map(Color.init(nsColor:)),
+                                   palette: music.coverPalette)
+        let png = try XCTUnwrap(SelfieCard.render(photo: photo, song: song))
+        try png.write(to: output.appendingPathComponent("selfie-card.png"))
+    }
 }

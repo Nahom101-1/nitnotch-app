@@ -123,7 +123,7 @@ struct NotchHomeView: View {
             VinylBloomPlayer(albumArtNamespace: albumArtNamespace)
 
             if shouldShowCamera {
-                CameraPreviewView(webcamManager: webcamManager)
+                CameraPreviewView(webcamManager: webcamManager, selfie: true)
                     .scaledToFit()
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }

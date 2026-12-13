@@ -40,6 +40,16 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(defaults.object(forKey: "musicLiveActivityEnabled") as? Bool, true)
     }
 
+    func testMirrorTurnsOnOnceForTheSelfie() {
+        defaults.set(false, forKey: "showMirror")
+        Migrations.run(defaults, domain: suite, support: nil)
+        XCTAssertTrue(defaults.bool(forKey: "showMirror"))
+        // Turned off again afterwards, it stays off
+        defaults.set(false, forKey: "showMirror")
+        Migrations.run(defaults, domain: suite, support: nil)
+        XCTAssertFalse(defaults.bool(forKey: "showMirror"))
+    }
+
     func testShelfDirectoryIsCopied() throws {
         let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let old = support.appendingPathComponent("boringNotch/Shelf")

@@ -25,6 +25,9 @@ final class WebcamManager: ObservableObject {
     private let queue = DispatchQueue(label: "com.nahom101.nitnotch.camera", qos: .userInitiated)
     nonisolated(unsafe) private var session: AVCaptureSession?
     private var lightMeter: LightMeter?
+    /// Stills for the lyric selfie; costs nothing until a photo is taken.
+    private var photoOutput: AVCapturePhotoOutput?
+    private var photoDelegate: PhotoDelegate?
 
     private init() {
         refreshAvailability()
@@ -88,6 +91,11 @@ final class WebcamManager: ObservableObject {
         session.sessionPreset = .high
         guard session.canAddInput(input) else { return }
         session.addInput(input)
+        let photos = AVCapturePhotoOutput()
+        if session.canAddOutput(photos) {
+            session.addOutput(photos)
+            photoOutput = photos
+        }
         if measuringLight {
             // Small frames, a few a second: enough to judge the light, cheap to look at
             let meter = LightMeter { [weak self] reading in
@@ -118,10 +126,21 @@ final class WebcamManager: ObservableObject {
         isSessionRunning = false
         lightMeter = nil
         light = nil
+        photoOutput = nil
         guard let session else { return }
         self.session = nil
         queue.async { session.stopRunning() }
         previewLayer = nil
+    }
+
+    /// A still from the running camera, as the sensor sees it (not mirrored).
+    func capturePhoto() async -> CGImage? {
+        guard isSessionRunning, let photoOutput else { return nil }
+        return await withCheckedContinuation { continuation in
+            let delegate = PhotoDelegate { image in continuation.resume(returning: image) }
+            photoDelegate = delegate
+            photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: delegate)
+        }
     }
 
     private static func offerPrivacySettings() {
@@ -135,6 +154,19 @@ final class WebcamManager: ObservableObject {
            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
             NSWorkspace.shared.open(url)
         }
+    }
+}
+
+private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
+    private var done: ((CGImage?) -> Void)?
+
+    init(done: @escaping (CGImage?) -> Void) {
+        self.done = done
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        done?(error == nil ? photo.cgImageRepresentation() : nil)
+        done = nil
     }
 }
 

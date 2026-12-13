@@ -204,3 +204,11 @@ footer { max-width: 1000px; margin: 120px auto 0; padding: 20px 16px 40px; borde
   .reveal { opacity: 1; transform: none; transition: none; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- Lyric selfie ---------- */
+.selfie { grid-template-columns: 0.8fr 1.2fr; }
+.selfie-art img {
+  display: block; width: min(340px, 100%); margin: 0 auto; border-radius: 20px;
+  transform: rotate(-3deg); box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.4);
+}
+@media (max-width: 760px) { .selfie-art { order: 2; } }

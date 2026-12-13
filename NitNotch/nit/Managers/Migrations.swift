@@ -35,6 +35,12 @@ enum Migrations {
             if stored["closedNowPlaying"] == nil { defaults.set("nothing", forKey: "closedNowPlaying") }
             defaults.set(true, forKey: "musicLiveActivityEnabled")
         }
+        // The mirror became the lyric selfie and took the battery's place in the header;
+        // it was off by default before, so turn it on once
+        if stored["mirrorIsSelfie"] == nil {
+            defaults.set(true, forKey: "showMirror")
+            defaults.set(true, forKey: "mirrorIsSelfie")
+        }
         if let support { copyShelfDirectory(in: support) }
     }
 

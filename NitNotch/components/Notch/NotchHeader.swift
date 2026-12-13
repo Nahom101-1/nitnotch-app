@@ -3,8 +3,8 @@
 //  NitNotch
 //
 //  Created by Harsh Vardhan  Goswami  on 04/08/24.
-//  Restyled for NitNotch: tabs left, quiet icon controls and battery right, all in the
-//  notch's ink.
+//  Restyled for NitNotch: tabs left, quiet icon controls right (timer, mirror, settings),
+//  all in the notch's ink.
 //
 
 import Defaults
@@ -17,7 +17,6 @@ struct NotchHeader: View {
     @ObservedObject var musicManager = MusicManager.shared
     @Default(.showMirror) var showMirror
     @Default(.settingsIconInNotch) var showSettings
-    @Default(.showBatteryIndicator) var showBattery
     @Default(.showOpenNotchHUD) var showOpenNotchHUD
 
     var body: some View {
@@ -48,8 +47,8 @@ struct NotchHeader: View {
                     } else {
                         Group {
                             FocusTimerButton()
-                            if showMirror {
-                                NotchIconButton(symbol: "web.camera", label: "Mirror") {
+                            if showMirror && WebcamManager.shared.cameraAvailable {
+                                NotchIconButton(symbol: "camera", label: "Mirror and lyric selfie") {
                                     vm.toggleCameraPreview()
                                 }
                             }
@@ -57,9 +56,6 @@ struct NotchHeader: View {
                                 NotchIconButton(symbol: "gearshape", label: "Settings") {
                                     SettingsWindowController.shared.showWindow()
                                 }
-                            }
-                            if showBattery {
-                                NotchBattery()
                             }
                         }
                         .transition(.opacity)

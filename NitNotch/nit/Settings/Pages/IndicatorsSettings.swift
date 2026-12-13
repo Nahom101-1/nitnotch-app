@@ -44,7 +44,6 @@ struct IndicatorsSettings: View {
                         .nitGlassButton(prominent: true)
                     }
                 }
-                Defaults.Toggle("Battery indicator", key: .showBatteryIndicator)
                 Defaults.Toggle("Charging and unplugging alerts", key: .showPowerStatusNotifications)
                 Defaults.Toggle("Bluetooth audio connections", key: .showBudsConnected)
             }
