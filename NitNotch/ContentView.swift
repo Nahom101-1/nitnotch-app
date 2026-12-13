@@ -39,8 +39,10 @@ struct ContentView: View {
     // Shared interactive spring for movement/resizing to avoid conflicting animations
     private let animationSpring = NitTheme.openSpring
 
-    private let extendedHoverPadding: CGFloat = 30
-    private let zeroHeightHoverPadding: CGFloat = 10
+    @Default(.extendHoverArea) private var extendHoverArea
+
+    /// Extra reach around the closed notch for the pointer.
+    private var hoverSlop: CGFloat { extendHoverArea && vm.notchState == .closed ? 12 : 0 }
 
     private var topCornerRadius: CGFloat {
        ((vm.notchState == .open) && Defaults[.cornerRadiusScaling])
@@ -146,6 +148,9 @@ struct ContentView: View {
                     // own reshaping (activities coming and going) is animated
                     .animation(NitMotion.morph, value: GlyphResolver.current(vm: vm))
                     .animation(NitMotion.morph, value: wingOffset)
+                    // "Bigger hover area": the closed notch reacts a little beyond its edges.
+                    // Padded for hit-testing only; the negative padding below undoes the layout
+                    .padding([.horizontal, .bottom], hoverSlop)
                     .contentShape(Rectangle())
                     .onHover { hovering in
                         handleHover(hovering)
@@ -155,6 +160,7 @@ struct ContentView: View {
                         if vm.notchState == .closed, PingCenter.shared.performAction() { return }
                         doOpen()
                     }
+                    .padding([.horizontal, .bottom], -hoverSlop)
                     .modifier(MusicGestures())
                     .conditionalModifier(Defaults[.enableGestures]) { view in
                         view
