@@ -25,6 +25,12 @@ struct LookSettings: View {
         SettingsPage(title: "Look", symbol: "paintbrush.fill",
                      subtitle: "Colour, glow and what sits in the notch.", tint: .purple) {
             Section {
+                NotchPreview()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+
+            Section {
                 Picker("Notch colours", selection: $colorMode) {
                     ForEach(NotchColorMode.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
