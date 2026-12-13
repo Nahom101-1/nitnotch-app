@@ -2,282 +2,160 @@
 //  MediaKeyInterceptor.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-11-23.
+//  Takes over the volume, brightness and keyboard-light keys so their level shows in the
+//  notch instead of macOS's overlay. An event tap (needs Accessibility, granted to the
+//  helper) sees the keys before the system does and swallows the ones it handles.
+//  Holding ⌥⇧ makes finer steps, like macOS; ⌥ alone does what's chosen in settings.
+//
 
-import Foundation
 import AppKit
-import ApplicationServices
 import Defaults
-import AVFoundation
 
-private let kSystemDefinedEventType = CGEventType(rawValue: 14)!
+/// A hardware media key, from a system-defined event's `data1`.
+enum MediaKey: Int, Equatable {
+    case volumeUp = 0, volumeDown = 1, brightnessUp = 2, brightnessDown = 3, mute = 7
+    case keyboardLightUp = 21, keyboardLightDown = 22
+
+    /// The key and whether this is it going down (repeats while held count as down).
+    static func decode(data1: Int) -> (key: MediaKey, isDown: Bool)? {
+        guard let key = MediaKey(rawValue: (data1 & 0xFFFF_0000) >> 16) else { return nil }
+        return (key, (data1 & 0xFF00) >> 8 == 0xA)
+    }
+
+    enum Action: Equatable {
+        case volume(steps: Float), mute
+        case screen(steps: Float), keyboard(steps: Float)
+        case showLevel, openSettings, ignore
+    }
+
+    /// What pressing this key does. Steps are sixteenths of the range.
+    func action(option: Bool, shift: Bool, command: Bool, optionAction: OptionKeyAction) -> Action {
+        if option && !shift {
+            switch optionAction {
+            case .openSettings: return .openSettings
+            case .showHUD: return .showLevel
+            case .none: return .ignore
+            }
+        }
+        let step: Float = option && shift ? 0.25 : 1
+        switch self {
+        case .volumeUp: return .volume(steps: step)
+        case .volumeDown: return .volume(steps: -step)
+        case .mute: return .mute
+        // ⌘ with the screen keys works the keyboard light, for keyboards without its keys
+        case .brightnessUp: return command ? .keyboard(steps: step) : .screen(steps: step)
+        case .brightnessDown: return command ? .keyboard(steps: -step) : .screen(steps: -step)
+        case .keyboardLightUp: return .keyboard(steps: step)
+        case .keyboardLightDown: return .keyboard(steps: -step)
+        }
+    }
+
+    var settingsPane: String {
+        switch self {
+        case .volumeUp, .volumeDown, .mute: "com.apple.preference.sound"
+        case .brightnessUp, .brightnessDown: "com.apple.preference.displays"
+        case .keyboardLightUp, .keyboardLightDown: "com.apple.preference.keyboard"
+        }
+    }
+}
 
 final class MediaKeyInterceptor {
     static let shared = MediaKeyInterceptor()
-    
-    private enum NXKeyType: Int {
-        case soundUp = 0
-        case soundDown = 1
-        case brightnessUp = 2
-        case brightnessDown = 3
-        case mute = 7
-        case keyboardBrightnessUp = 21
-        case keyboardBrightnessDown = 22
-    }
-    
-    private var eventTap: CFMachPort?
-    private var runLoopSource: CFRunLoopSource?
-    private let step: Float = 1.0 / 16.0
-    private var audioPlayer: AVAudioPlayer?
-    
+
+    private var tap: CFMachPort?
+    private var source: CFRunLoopSource?
+    /// macOS's own volume click, when "Play feedback when volume is changed" is on.
+    private lazy var click = NSSound(contentsOfFile: "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff",
+                                     byReference: true)
+
     private init() {}
-    
-    // MARK: - Accessibility (via XPC)
-    
-    func requestAccessibilityAuthorization() {
-        XPCHelperClient.shared.requestAccessibilityAuthorization()
-    }
-    
-    func ensureAccessibilityAuthorization(promptIfNeeded: Bool = false) async -> Bool {
-        await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: promptIfNeeded)
-    }
-    
-    // MARK: - Event Tap
-    
+
     func start(promptIfNeeded: Bool = false) async {
-        guard eventTap == nil else { return }
-        
-        // Ensure HUD replacement is enabled
-        guard Defaults[.hudReplacement] else {
-            stop()
-            return
+        guard tap == nil else { return }
+        guard Defaults[.hudReplacement] else { return stop() }
+        if !(await XPCHelperClient.shared.isAccessibilityAuthorized()) {
+            guard promptIfNeeded, await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true) else { return }
         }
-        
-        // Check accessibility authorization
-        let authorized = await XPCHelperClient.shared.isAccessibilityAuthorized()
-        if !authorized {
-            if promptIfNeeded {
-                let granted = await ensureAccessibilityAuthorization(promptIfNeeded: true)
-                guard granted else { return }
-            } else {
-                return
+        // NX_SYSDEFINED: media keys arrive as system-defined events
+        let systemDefined = CGEventMask(1 << 14)
+        tap = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                eventsOfInterest: systemDefined,
+                                callback: { _, type, event, context in
+            guard let context else { return Unmanaged.passUnretained(event) }
+            let me = Unmanaged<MediaKeyInterceptor>.fromOpaque(context).takeUnretainedValue()
+            // macOS switches a slow or interrupted tap off; switch it back on
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap = me.tap { CGEvent.tapEnable(tap: tap, enable: true) }
+                return Unmanaged.passUnretained(event)
             }
-        }
-        
-        let mask = CGEventMask(1 << kSystemDefinedEventType.rawValue)
-        eventTap = CGEvent.tapCreate(
-            tap: .cghidEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: mask,
-            callback: { _, type, cgEvent, userInfo in
-                guard let userInfo else { return Unmanaged.passUnretained(cgEvent) }
-                let interceptor = Unmanaged<MediaKeyInterceptor>.fromOpaque(userInfo).takeUnretainedValue()
-                // macOS disables the tap if the callback is slow or on user input; turn it back on
-                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                    if let eventTap = interceptor.eventTap {
-                        CGEvent.tapEnable(tap: eventTap, enable: true)
-                    }
-                    return Unmanaged.passUnretained(cgEvent)
-                }
-                return interceptor.handleEvent(cgEvent)
-            },
-            userInfo: UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
-        )
-        
-        if let eventTap {
-            runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
-            if let runLoopSource {
-                CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-            }
-            CGEvent.tapEnable(tap: eventTap, enable: true)
-        }
+            return me.handle(event) ? nil : Unmanaged.passUnretained(event)
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+        guard let tap else { return }
+        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
     }
-    
+
     func stop() {
-        if let eventTap {
-            CGEvent.tapEnable(tap: eventTap, enable: false)
-        }
-        if let runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-        }
-        runLoopSource = nil
-        eventTap = nil
+        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        tap = nil
+        source = nil
     }
-    
-    // MARK: - Event Handling
-    
-    private func handleEvent(_ cgEvent: CGEvent) -> Unmanaged<CGEvent>? {
-        // Ensure the CGEvent has a valid type before converting to NSEvent
-        guard cgEvent.type != .null else {
-            return Unmanaged.passUnretained(cgEvent)
-        }
-        guard let nsEvent = NSEvent(cgEvent: cgEvent),
-              nsEvent.type == .systemDefined,
-              nsEvent.subtype.rawValue == 8 else {
-            return Unmanaged.passUnretained(cgEvent)
-        }
-        
-        let data1 = nsEvent.data1
-        let keyCode = (data1 & 0xFFFF_0000) >> 16
-        let stateByte = ((data1 & 0xFF00) >> 8)
-        
-        // 0xA = key down, 0xB = key up. Only handle key down.
-        guard stateByte == 0xA,
-              let keyType = NXKeyType(rawValue: keyCode) else {
-            return Unmanaged.passUnretained(cgEvent)
-        }
-        
-        let flags = nsEvent.modifierFlags
-        let option = flags.contains(.option)
-        let shift = flags.contains(.shift)
-        let command = flags.contains(.command)
-        
-        // Handle option key action (without shift)
-        if option && !shift {
-            if handleOptionAction(for: keyType, command: command) {
-                return nil
-            }
-        }
-        
-        // Handle normal key press
-        handleKeyPress(keyType: keyType, option: option, shift: shift, command: command)
-        return nil
+
+    /// True if NitNotch handled the key (and the system shouldn't).
+    private func handle(_ event: CGEvent) -> Bool {
+        guard event.type.rawValue == 14, let ns = NSEvent(cgEvent: event), ns.type == .systemDefined,
+              ns.subtype.rawValue == 8, let (key, isDown) = MediaKey.decode(data1: ns.data1) else { return false }
+        // Only presses do anything; releases pass through as they always have
+        guard isDown else { return false }
+        let flags = ns.modifierFlags
+        let action = key.action(option: flags.contains(.option), shift: flags.contains(.shift),
+                                command: flags.contains(.command), optionAction: Defaults[.optionKeyAction])
+        Task { @MainActor in self.perform(action, key: key, command: flags.contains(.command)) }
+        return true
     }
-    
-    private func handleOptionAction(for keyType: NXKeyType, command: Bool) -> Bool {
-        let action = Defaults[.optionKeyAction]
-        
+
+    @MainActor
+    private func perform(_ action: MediaKey.Action, key: MediaKey, command: Bool) {
+        let step: Float = 1.0 / 16.0
         switch action {
-        case .openSettings:
-            openSystemSettings(for: keyType, command: command)
-            return true
-        case .showHUD:
-            showHUD(for: keyType, command: command)
-            return true
-        case .none:
-            return true
-        }
-    }
-    
-    private func prepareAudioPlayerIfNeeded() {
-        guard audioPlayer == nil else { return }
-
-        let defaultPath = "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff"
-        if FileManager.default.fileExists(atPath: defaultPath) {
-            do {
-                audioPlayer = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: defaultPath))
-                print("🔊 [MediaKeyInterceptor] Loaded default Bezel audio from: \(defaultPath)")
-            } catch {
-                print("⚠️ [MediaKeyInterceptor] Failed to init AVAudioPlayer with default path \(defaultPath): \(error.localizedDescription)")
-            }
-        } else {
-            print("⚠️ [MediaKeyInterceptor] Default bezel audio not found at: \(defaultPath)")
-        }
-
-        if let player = audioPlayer {
-            player.volume = 1.0
-            player.numberOfLoops = 0
-            player.prepareToPlay()
-        }
-    }
-
-    private func playFeedbackSound() {
-        guard let feedback = UserDefaults.standard.persistentDomain(forName: "NSGlobalDomain")?["com.apple.sound.beep.feedback"] as? Int,
-              feedback == 1 else { return }
-
-        prepareAudioPlayerIfNeeded()
-        guard let player = audioPlayer else {
-            print("⚠️ [MediaKeyInterceptor] No audio player available to play feedback sound")
-            return
-        }
-        if let url = player.url {
-            print("🔊 [MediaKeyInterceptor] Playing feedback sound from: \(url.path)")
-        } else {
-            print("🔊 [MediaKeyInterceptor] Playing feedback sound (no url available for AVAudioPlayer)")
-        }
-        if player.isPlaying {
-            player.stop()
-            player.currentTime = 0
-        }
-        player.play()
-    }
-
-    private func handleKeyPress(keyType: NXKeyType, option: Bool, shift: Bool, command: Bool) {
-        let stepDivisor: Float = (option && shift) ? 4.0 : 1.0
-        
-        switch keyType {
-        case .soundUp:
-            Task { @MainActor in
-                self.playFeedbackSound()
-                VolumeManager.shared.increase(stepDivisor: stepDivisor)
-            }
-        case .soundDown:
-            Task { @MainActor in
-                self.playFeedbackSound()
-                VolumeManager.shared.decrease(stepDivisor: stepDivisor)
-            }
+        case .volume(let steps):
+            playClick()
+            steps > 0 ? VolumeManager.shared.increase(stepDivisor: 1 / steps) : VolumeManager.shared.decrease(stepDivisor: -1 / steps)
         case .mute:
-            Task { @MainActor in
-                VolumeManager.shared.toggleMuteAction()
-            }
-        case .brightnessUp, .keyboardBrightnessUp:
-            let delta = step / stepDivisor
-            adjustBrightness(delta: delta, keyboard: keyType == .keyboardBrightnessUp || command)
-        case .brightnessDown, .keyboardBrightnessDown:
-            let delta = -(step / stepDivisor)
-            adjustBrightness(delta: delta, keyboard: keyType == .keyboardBrightnessDown || command)
+            VolumeManager.shared.toggleMuteAction()
+        case .screen(let steps):
+            BrightnessManager.shared.setRelative(delta: step * steps)
+        case .keyboard(let steps):
+            KeyboardBacklightManager.shared.setRelative(delta: step * steps)
+        case .showLevel:
+            showLevel(for: key, command: command)
+        case .openSettings:
+            let pane = command && (key == .brightnessUp || key == .brightnessDown) ? "com.apple.preference.keyboard" : key.settingsPane
+            if let url = URL(string: "x-apple.systempreferences:\(pane)") { NSWorkspace.shared.open(url) }
+        case .ignore:
+            break
         }
     }
-    
-    private func adjustBrightness(delta: Float, keyboard: Bool) {
-        Task { @MainActor in
-            if keyboard {
-                KeyboardBacklightManager.shared.setRelative(delta: delta)
-            } else {
-                BrightnessManager.shared.setRelative(delta: delta)
-            }
+
+    @MainActor
+    private func showLevel(for key: MediaKey, command: Bool) {
+        let coordinator = NotchCoordinator.shared
+        switch key {
+        case .volumeUp, .volumeDown, .mute:
+            coordinator.toggleSneakPeek(status: true, type: .volume, value: CGFloat(VolumeManager.shared.rawVolume))
+        case .brightnessUp, .brightnessDown where !command:
+            coordinator.toggleSneakPeek(status: true, type: .brightness, value: CGFloat(BrightnessManager.shared.rawBrightness))
+        default:
+            coordinator.toggleSneakPeek(status: true, type: .backlight, value: CGFloat(KeyboardBacklightManager.shared.rawBrightness))
         }
     }
-    
-    private func showHUD(for keyType: NXKeyType, command: Bool) {
-        Task { @MainActor in
-            switch keyType {
-            case .soundUp, .soundDown, .mute:
-                let v = VolumeManager.shared.rawVolume
-                NotchCoordinator.shared.toggleSneakPeek(status: true, type: .volume, value: CGFloat(v))
-            case .brightnessUp, .brightnessDown:
-                if command {
-                    let v = KeyboardBacklightManager.shared.rawBrightness
-                    NotchCoordinator.shared.toggleSneakPeek(status: true, type: .backlight, value: CGFloat(v))
-                } else {
-                    let v = BrightnessManager.shared.rawBrightness
-                    NotchCoordinator.shared.toggleSneakPeek(status: true, type: .brightness, value: CGFloat(v))
-                }
-            case .keyboardBrightnessUp, .keyboardBrightnessDown:
-                let v = KeyboardBacklightManager.shared.rawBrightness
-                NotchCoordinator.shared.toggleSneakPeek(status: true, type: .backlight, value: CGFloat(v))
-            }
-        }
-    }
-    
-    private func openSystemSettings(for keyType: NXKeyType, command: Bool) {
-        let urlString: String
-        
-        switch keyType {
-        case .soundUp, .soundDown, .mute:
-            urlString = "x-apple.systempreferences:com.apple.preference.sound"
-        case .brightnessUp, .brightnessDown:
-            if command {
-                urlString = "x-apple.systempreferences:com.apple.preference.keyboard"
-            } else {
-                urlString = "x-apple.systempreferences:com.apple.preference.displays"
-            }
-        case .keyboardBrightnessUp, .keyboardBrightnessDown:
-            urlString = "x-apple.systempreferences:com.apple.preference.keyboard"
-        }
-        
-        guard let url = URL(string: urlString) else { return }
-        NSWorkspace.shared.open(url)
+
+    private func playClick() {
+        guard UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["com.apple.sound.beep.feedback"] as? Int == 1,
+              let click else { return }
+        click.stop()
+        click.play()
     }
 }
