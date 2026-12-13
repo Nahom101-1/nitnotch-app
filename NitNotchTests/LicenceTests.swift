@@ -2,18 +2,18 @@
 //  LicenceTests.swift
 //  NitNotchTests
 //
-//  GPL-3.0 requires every copy to carry the licence; the app ships it and the
-//  third-party notices as resources, and About shows them.
+//  The app ships its licence agreement and the third-party notices (whose licences
+//  require them) as resources, and About shows them.
 //
 
 import XCTest
 @testable import NitNotch
 
 final class LicenceTests: XCTestCase {
-    func testGPLShipsInTheApp() throws {
-        let text = try XCTUnwrap(LicenceFile.gpl.text)
-        XCTAssertTrue(text.contains("GNU GENERAL PUBLIC LICENSE"))
-        XCTAssertTrue(text.contains("Version 3"))
+    func testLicenceAgreementShipsInTheApp() throws {
+        let text = try XCTUnwrap(LicenceFile.agreement.text)
+        XCTAssertTrue(text.contains("END-USER LICENCE AGREEMENT"))
+        XCTAssertTrue(text.contains("Nahom Berhane Admasu"))
     }
 
     func testThirdPartyNoticesCoverEveryPackage() throws {
@@ -25,8 +25,8 @@ final class LicenceTests: XCTestCase {
         }
     }
 
-    func testModificationNoticeShipsInTheApp() throws {
+    func testNoticeShipsInTheApp() throws {
         let text = try XCTUnwrap(LicenceFile.notice.text)
-        XCTAssertTrue(text.contains("modified version of Boring Notch"))
+        XCTAssertTrue(text.contains("All rights reserved"))
     }
 }

@@ -1,5 +1,8 @@
 # Switching NitNotch to a proprietary licence
 
+**Done on 2026-12-13** at the owner's decision: `LICENSE` is the end-user licence below,
+`NOTICE` updated, source no longer published with releases.
+
 NitNotch began as a fork of Boring Notch (GPL-3.0). It has since been rewritten file by file
 (see `OWNERSHIP.md`):
 - No source file carries an upstream author's header.

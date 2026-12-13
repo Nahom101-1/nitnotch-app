@@ -1,7 +1,7 @@
 # Releasing NitNotch
 
 A release is one command and one push. GitHub Actions does the rest: builds the app, signs it,
-notarises it (with a Developer ID), makes the DMG, signs the update, packs the source, creates the
+notarises it (with a Developer ID), makes the DMG, signs the update, creates the
 GitHub release and publishes the website with the downloads on Cloudflare Pages.
 
 ## Every release
@@ -84,10 +84,8 @@ update. With it:
 - **CI** (`.github/workflows/ci.yml`): builds and runs the tests on pull requests, or on request
   (Actions → CI → Run workflow). Not on every push: on a private repo macOS minutes count ten times.
 - **Release** (`release.yml`): runs on a `vX.Y.Z` tag. It checks the tag matches the project version,
-  builds with `scripts/release.sh`, creates the GitHub release (DMG, a fixed-name `NitNotch.dmg`, and the
-  source zip), deploys `site/` with the downloads to Cloudflare Pages, and commits the new `appcast.xml`.
+  builds with `scripts/release.sh`, creates the GitHub release (DMG and a fixed-name `NitNotch.dmg`), deploys `site/` with the downloads to Cloudflare Pages, and commits the new `appcast.xml`.
 - **Website** (`site.yml`): when `site/` changes on `main`, redeploys the site together with the latest
   release's downloads, so editing the page never takes the DMG offline.
 
-The source zip on the website is what GPL-3.0 requires buyers to be able to get. It's published even
-while the GitHub repo is private.
+NitNotch is proprietary (see `LICENSE`); releases ship the app only, no source.

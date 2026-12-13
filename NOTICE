@@ -1,14 +1,9 @@
 NitNotch
-Copyright (C) 2025-2026 the NitNotch contributors
+Copyright © 2026 Nahom Berhane Admasu. All rights reserved.
 
-NitNotch is free software: you can redistribute it and/or modify it under the terms of
-the GNU General Public License as published by the Free Software Foundation, version 3.
-It comes with no warranty; see LICENSE for details.
-
-NitNotch is a modified version of Boring Notch
-(https://github.com/TheBoredTeam/boring.notch), copyright TheBoredTeam and its
-contributors, licensed under the GNU General Public License v3. It has been
-substantially rewritten and changed since. The original authors' copyright notices
-are kept in the source files they apply to.
+NitNotch is licensed, not sold; see LICENSE for the terms.
 
 Third-party components and their licences are listed in THIRD_PARTY_LICENSES.
+
+Versions of NitNotch released before 2026-12-13 (betas 0.9.0 to 0.9.2) were distributed under
+the GNU General Public License v3; those copies remain under it.

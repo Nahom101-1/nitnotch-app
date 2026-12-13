@@ -63,17 +63,8 @@ flashes a ping in the notch when a terminal command finishes.
 
 ## Licence
 
-NitNotch is free software under the [GNU General Public License v3](LICENSE).
+© 2026 Nahom Berhane Admasu. All rights reserved. NitNotch is proprietary software, licensed
+under its [licence agreement](LICENSE); the source is not open. Third-party components and their
+licences are listed in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
 
-Parts of it derive from other GPL-3.0 work; the notices those licences require are in
-[NOTICE](NOTICE) and in the source files. Anyone who distributes a build must also make its complete
-source available under the same licence.
-
-Third-party components and their licences are listed in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)
-and shown in the app under Settings → About.
-
-## Acknowledgments
-
-- [MediaRemoteAdapter](https://github.com/ungive/mediaremote-adapter) for Now Playing on macOS 15.4+.
-- [NotchDrop](https://github.com/Lakr233/NotchDrop), which shaped the first version of the shelf.
-- [LRCLIB](https://lrclib.net) for synced lyrics.
+Betas 0.9.0 to 0.9.2 were released under the GNU GPL v3; those copies remain under it.

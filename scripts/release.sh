@@ -137,15 +137,11 @@ else
   echo "→ Skipping the appcast: no NITNOTCH_SPARKLE_PUBLIC_KEY (updates off for this build)"
 fi
 
-# The complete source of this build, which GPL buyers are entitled to
-echo "→ Packing the source"
-git archive --format=zip --prefix="NitNotch-$VERSION/" -o "$DIST/NitNotch-$VERSION-source.zip" HEAD
 
 # Everything the website serves for this release
 if [ -z "${NITNOTCH_SKIP_SITE:-}" ]; then
   mkdir -p site/downloads
-  cp "$DMG" "$DIST/NitNotch.dmg" "$DIST/NitNotch-$VERSION-source.zip" site/downloads/
-  cp "$DIST/NitNotch-$VERSION-source.zip" site/downloads/NitNotch-source.zip
+  cp "$DMG" "$DIST/NitNotch.dmg" site/downloads/
   sed -i '' -E "s/version: \"[0-9.]+\"/version: \"$VERSION\"/" site/app.js
 fi
 

@@ -4,8 +4,6 @@ const CONFIG = {
   download: "downloads/NitNotch.dmg",
   // Polar checkout link; empty hides the Buy button
   buy: "",
-  // The complete source of the current release (GPL)
-  source: "downloads/NitNotch-source.zip",
   version: "1.0.0",
 };
 

@@ -23,7 +23,6 @@ jobs:
           if [ -n "$TAG" ]; then
             gh release download "$TAG" --dir site/downloads
             VERSION="${TAG#v}"
-            cp "site/downloads/NitNotch-$VERSION-source.zip" site/downloads/NitNotch-source.zip
             sed -i -E "s/version: \"[0-9.]+\"/version: \"$VERSION\"/" site/app.js
           fi
       - uses: cloudflare/wrangler-action@v3

@@ -2,8 +2,8 @@
 //  AboutSettings.swift
 //  NitNotch
 //
-//  Version, source, and the licences that ship inside the app (GPL-3.0 requires both
-//  the notice and a way to read the licence).
+//  Version, feedback, privacy, and the licence agreement and third-party notices that
+//  ship inside the app.
 //
 
 import Defaults
@@ -30,20 +30,6 @@ struct AboutSettings: View {
                 .contentShape(Rectangle())
                 .onTapGesture { withAnimation(NitMotion.quick) { showBuildNumber.toggle() } }
                 HStack {
-                    Text("Source code")
-                    Spacer()
-                    Button {
-                        NSWorkspace.shared.open(URL(string: "https://github.com/Nahom101-1/nitnotch")!)
-                    } label: {
-                        Label {
-                            Text("GitHub")
-                        } icon: {
-                            Image("Github").resizable().aspectRatio(contentMode: .fit).frame(width: 14)
-                        }
-                    }
-                    .nitGlassButton()
-                }
-                HStack {
                     Text("Feedback")
                     Spacer()
                     Button("Send Feedback…") { FeedbackWindowController.shared.show() }
@@ -61,13 +47,13 @@ struct AboutSettings: View {
             }
 
             Section {
-                Text("NitNotch is free software: you can redistribute and modify it under the GNU General Public License, version 3. It comes with no warranty.")
+                Text("© 2026 Nahom Berhane Admasu. All rights reserved.")
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Modified from Boring Notch by TheBoredTeam and its contributors.")
+                Text("NitNotch is licensed to you under its licence agreement. It includes open-source components, listed with their licences in the third-party notices.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Button("GPL-3.0 Licence") { shownLicence = .gpl }
+                    Button("Licence Agreement") { shownLicence = .agreement }
                     Button("Notice") { shownLicence = .notice }
                     Button("Third-Party Notices") { shownLicence = .thirdParty }
                 }
@@ -82,7 +68,7 @@ struct AboutSettings: View {
 }
 
 enum LicenceFile: String, Identifiable {
-    case gpl = "LICENSE"
+    case agreement = "LICENSE"
     case notice = "NOTICE"
     case thirdParty = "THIRD_PARTY_LICENSES"
 
@@ -90,7 +76,7 @@ enum LicenceFile: String, Identifiable {
 
     var title: String {
         switch self {
-        case .gpl: "GNU General Public License v3"
+        case .agreement: "Licence Agreement"
         case .notice: "Notice"
         case .thirdParty: "Third-Party Notices"
         }
@@ -118,7 +104,7 @@ private struct LicenceSheet: View {
             .padding()
             Divider()
             ScrollView {
-                Text(file.text ?? "The licence text is missing from this build. It is published with the source code.")
+                Text(file.text ?? "The licence text is missing from this build.")
                     .font(NitTheme.mono(NitTheme.Size.data))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
