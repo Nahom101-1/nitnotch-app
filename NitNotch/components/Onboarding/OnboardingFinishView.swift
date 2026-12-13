@@ -31,8 +31,12 @@ struct OnboardingFinishView: View {
         }
     }
 
-    /// What NitNotch drew on this Mac's screen (notch, its own notch, or a floating pill).
-    private var fittedKind: NotchGeometry.Kind { notchGeometry().kind }
+    /// What NitNotch drew on this Mac's own screen (notch, its own notch, or a floating
+    /// pill); onboarding may be showing on an external display.
+    private var fittedKind: NotchGeometry.Kind {
+        let builtIn = NSScreen.screens.first { $0.displayID.map { CGDisplayIsBuiltin($0) != 0 } ?? false }
+        return notchGeometry(screenUUID: builtIn?.displayUUID).kind
+    }
 
     private var fittedSymbol: String {
         fittedKind == .pill ? "capsule" : "macbook"

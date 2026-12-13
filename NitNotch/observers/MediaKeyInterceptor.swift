@@ -110,7 +110,7 @@ final class MediaKeyInterceptor {
         }
     }
 
-    func start(promptIfNeeded: Bool = false) async {
+    @MainActor func start(promptIfNeeded: Bool = false) async {
         guard tap == nil else { return }
         guard Defaults[.hudReplacement] else { return stop() }
         if !(await XPCHelperClient.shared.isAccessibilityAuthorized()) {
@@ -136,7 +136,7 @@ final class MediaKeyInterceptor {
         CGEvent.tapEnable(tap: tap, enable: true)
     }
 
-    func stop() {
+    @MainActor func stop() {
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         tap = nil

@@ -84,7 +84,8 @@ struct NotchGlass: View {
         let bottom = look.darkening * 0.15
         // A pill floats free: no black edge, just darker at the top than the bottom
         let start = solidUntil ?? 0
-        let top = solidUntil == nil ? min(1, look.darkening * 1.6) : 1
+        // (with a little shade even on Clear: its header would vanish over a white window)
+        let top = solidUntil == nil ? min(1, max(look.darkening * 1.6, 0.3)) : 1
         var stops: [Gradient.Stop] = []
         if start > 0 { stops.append(.init(color: .black.opacity(top), location: 0)) }
         for step in 0...20 {

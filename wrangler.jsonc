@@ -1,0 +1,6 @@
+// The website: site/ served as static assets by a Cloudflare Worker.
+{
+  "name": "nitnotch",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site" }
+}

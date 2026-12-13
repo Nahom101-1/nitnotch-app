@@ -63,3 +63,11 @@ site/downloads/
 
 # Beta build settings (scripts/release.sh)
 beta.env
+*.profraw
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example

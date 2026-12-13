@@ -1,10 +1,10 @@
 // Links that change per release live here, in one place.
 const CONFIG = {
-  // Served next to this page by the release workflow (Cloudflare Pages)
-  download: "downloads/NitNotch.dmg",
+  // The newest release's DMG, from the public releases repo
+  download: "https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg",
   // Polar checkout link; empty hides the Buy button
   buy: "",
-  version: "1.0.0",
+  version: "0.9.3",
 };
 
 for (const link of document.querySelectorAll("[data-link]")) {
