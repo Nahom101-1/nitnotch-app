@@ -310,6 +310,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ListeningLog.shared.start()
         Metrics.shared.start()
         LicenceStore.shared.start()
+        ClipboardWatcher.shared.start()
+        ScreenshotWatcher.shared.start()
+        ShelfStateViewModel.shared.startExpiry()
         _ = Updates.shared
 
         let workspace = NSWorkspace.shared.notificationCenter
