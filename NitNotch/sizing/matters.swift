@@ -37,45 +37,33 @@ enum MusicPlayerImageSizes {
     return nil
 }
 
+/// The closed notch on a screen: its shape (real notch, matched notch or floating pill),
+/// size and inset, from what the screen has at the top and the user's choices for it.
+@MainActor func notchGeometry(screenUUID: String? = nil) -> NotchGeometry {
+    let screen = screenUUID.flatMap { NSScreen.screen(withUUID: $0) } ?? NSScreen.main
+    guard let screen else {
+        return NotchGeometry(kind: .matchedNotch, size: CGSize(width: 185, height: 32), topInset: 0)
+    }
+    let uuid = screen.displayUUID ?? ""
+    let shape = DisplayShape.of(screen)
+    let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+    // A real notch keeps the height the user chose for it
+    var hardwareHeight: CGFloat?
+    if case .notch(let rect) = shape {
+        switch Defaults[.notchHeightMode] {
+        case .matchRealNotchSize: hardwareHeight = rect.height
+        case .matchMenuBar: hardwareHeight = menuBar
+        default: hardwareHeight = Defaults[.notchHeight]
+        }
+    }
+    return NotchGeometry.resolve(shape: shape, style: Defaults[.notchStyles][uuid] ?? .automatic,
+                                 screenWidth: screen.frame.width, menuBar: menuBar,
+                                 hardwareHeight: hardwareHeight,
+                                 adjust: Defaults[.notchHeightAdjust][uuid] ?? 0)
+}
+
 @MainActor func getClosedNotchSize(screenUUID: String? = nil) -> CGSize {
-    // Default notch size, to avoid using optionals
-    var notchHeight: CGFloat = Defaults[.nonNotchHeight]
-    var notchWidth: CGFloat = 185
-
-    var selectedScreen = NSScreen.main
-
-    if let uuid = screenUUID {
-        selectedScreen = NSScreen.screen(withUUID: uuid)
-    }
-
-    // Check if the screen is available
-    if let screen = selectedScreen {
-        // Calculate and set the exact width of the notch
-        if let topLeftNotchpadding: CGFloat = screen.auxiliaryTopLeftArea?.width,
-           let topRightNotchpadding: CGFloat = screen.auxiliaryTopRightArea?.width
-        {
-            notchWidth = screen.frame.width - topLeftNotchpadding - topRightNotchpadding + 4
-        }
-
-        // Check if the Mac has a notch
-        if screen.safeAreaInsets.top > 0 {
-            // This is a display WITH a notch - use notch height settings
-            notchHeight = Defaults[.notchHeight]
-            if Defaults[.notchHeightMode] == .matchRealNotchSize {
-                notchHeight = screen.safeAreaInsets.top
-            } else if Defaults[.notchHeightMode] == .matchMenuBar {
-                notchHeight = screen.frame.maxY - screen.visibleFrame.maxY
-            }
-        } else {
-            // This is a display WITHOUT a notch - use non-notch height settings
-            notchHeight = Defaults[.nonNotchHeight]
-            if Defaults[.nonNotchHeightMode] == .matchMenuBar {
-                notchHeight = screen.frame.maxY - screen.visibleFrame.maxY
-            }
-        }
-    }
-
-    return .init(width: notchWidth, height: notchHeight)
+    notchGeometry(screenUUID: screenUUID).size
 }
 
 /// Height of the menu bar row on a display: the taller of the camera housing and the
