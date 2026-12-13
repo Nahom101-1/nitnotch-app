@@ -41,6 +41,11 @@ enum Migrations {
             defaults.set(true, forKey: "showMirror")
             defaults.set(true, forKey: "mirrorIsSelfie")
         }
+        // Each display now sizes its own notch; a custom height on a real notch becomes the
+        // real notch's height (the per-display fine-tune takes over from custom values)
+        if stored["notchHeightMode"] as? String == WindowHeightMode.custom.rawValue {
+            defaults.set(WindowHeightMode.matchRealNotchSize.rawValue, forKey: "notchHeightMode")
+        }
         if let support { copyShelfDirectory(in: support) }
     }
 

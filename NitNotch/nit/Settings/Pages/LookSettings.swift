@@ -11,10 +11,7 @@ struct LookSettings: View {
     @ObservedObject var coordinator = NotchCoordinator.shared
     @Default(.useCustomAccentColor) var useCustomAccentColor
     @Default(.mirrorShape) var mirrorShape
-    @Default(.notchHeight) var notchHeight
     @Default(.notchHeightMode) var notchHeightMode
-    @Default(.nonNotchHeight) var nonNotchHeight
-    @Default(.nonNotchHeightMode) var nonNotchHeightMode
     @Default(.colorMode) var colorMode
     @Default(.motionIntensity) var motionIntensity
 
@@ -156,42 +153,105 @@ struct LookSettings: View {
     // MARK: - Notch size
 
     private var notchSize: some View {
-        Section("Notch height") {
-            Picker("Displays with a notch", selection: $notchHeightMode) {
-                Text("Match the real notch").tag(WindowHeightMode.matchRealNotchSize)
-                Text("Match the menu bar").tag(WindowHeightMode.matchMenuBar)
-                Text("Custom").tag(WindowHeightMode.custom)
+        Group {
+            ForEach(NSScreen.screens, id: \.self) { screen in
+                DisplayNotchSection(screen: screen, multiple: NSScreen.screens.count > 1)
             }
-            .onChange(of: notchHeightMode) {
-                notchHeight = notchHeightMode == .matchMenuBar ? 44 : 38
-                NotificationCenter.default.post(name: .notchHeightChanged, object: nil)
-            }
-            if notchHeightMode == .custom {
-                Slider(value: $notchHeight, in: 15...45, step: 1) {
-                    Text("Height: \(notchHeight, specifier: "%.0f") pt")
-                }
-                .onChange(of: notchHeight) {
-                    NotificationCenter.default.post(name: .notchHeightChanged, object: nil)
-                }
-            }
-            Picker("Other displays", selection: $nonNotchHeightMode) {
-                Text("Match the menu bar").tag(WindowHeightMode.matchMenuBar)
-                Text("Match a real notch").tag(WindowHeightMode.matchRealNotchSize)
-                Text("Custom").tag(WindowHeightMode.custom)
-            }
-            .onChange(of: nonNotchHeightMode) {
-                nonNotchHeight = nonNotchHeightMode == .matchMenuBar ? 24 : 32
-                NotificationCenter.default.post(name: .notchHeightChanged, object: nil)
-            }
-            if nonNotchHeightMode == .custom {
-                Slider(value: $nonNotchHeight, in: 0...40, step: 1) {
-                    Text("Height: \(nonNotchHeight, specifier: "%.0f") pt")
-                }
-                .onChange(of: nonNotchHeight) {
-                    NotificationCenter.default.post(name: .notchHeightChanged, object: nil)
+            if NSScreen.screens.contains(where: { if case .notch = DisplayShape.of($0) { true } else { false } }) {
+                Section {
+                    Picker("Height on a real notch", selection: $notchHeightMode) {
+                        Text("Match the notch").tag(WindowHeightMode.matchRealNotchSize)
+                        Text("Match the menu bar").tag(WindowHeightMode.matchMenuBar)
+                    }
+                    .onChange(of: notchHeightMode) {
+                        NotificationCenter.default.post(name: .notchHeightChanged, object: nil)
+                    }
                 }
             }
         }
+    }
+}
+
+/// One display's notch: what NitNotch found there, the style, a fine-tune and a drawing.
+private struct DisplayNotchSection: View {
+    let screen: NSScreen
+    let multiple: Bool
+    @Default(.notchStyles) private var styles
+    @Default(.notchHeightAdjust) private var adjusts
+
+    private var uuid: String { screen.displayUUID ?? "" }
+
+    var body: some View {
+        let shape = DisplayShape.of(screen)
+        let style = styles[uuid] ?? .automatic
+        let geometry = notchGeometry(screenUUID: uuid)
+        Section {
+            HStack {
+                NotchSketch(geometry: geometry)
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(found(shape)).font(.callout)
+                    Text("\(Int(geometry.size.width)) × \(Int(geometry.size.height)) pt")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            Picker("Style", selection: Binding(get: { style }, set: { styles[uuid] = $0 == .automatic ? nil : $0; changed() })) {
+                ForEach(NotchStyle.allCases) { option in
+                    Text(option == .automatic ? "Automatic (\(automatic(shape)))" : option.label).tag(option)
+                }
+            }
+            Slider(value: Binding(get: { adjusts[uuid] ?? 0 },
+                                  set: { adjusts[uuid] = $0 == 0 ? nil : $0; changed() }),
+                   in: -4...4, step: 1) {
+                Text("Height")
+            } minimumValueLabel: {
+                Text("Lower").font(.caption)
+            } maximumValueLabel: {
+                Text("Taller").font(.caption)
+            }
+        } header: {
+            Text(multiple ? "Notch on \(screen.localizedName)" : "Notch")
+        }
+    }
+
+    private func found(_ shape: DisplayShape) -> String {
+        switch shape {
+        case .notch: "Has a camera notch"
+        case .cameraCutout: "Has a camera cutout"
+        case .none: "No notch: NitNotch adds one"
+        }
+    }
+
+    private func automatic(_ shape: DisplayShape) -> String {
+        if case .cameraCutout = shape { return "floating pill" }
+        return "notch"
+    }
+
+    private func changed() {
+        NotificationCenter.default.post(name: .notchHeightChanged, object: nil)
+    }
+}
+
+/// The notch as it sits on the menu bar, drawn to scale.
+private struct NotchSketch: View {
+    let geometry: NotchGeometry
+
+    var body: some View {
+        let scale: CGFloat = 0.5
+        let r = cornerRadiusInsets.closed
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(LinearGradient(colors: [.indigo.opacity(0.7), .purple.opacity(0.5)], startPoint: .top, endPoint: .bottom))
+            Rectangle().fill(.white.opacity(0.85)).frame(height: 24 * scale)
+            Color.black
+                .frame(width: (geometry.size.width + 2 * r.bottom) * scale, height: geometry.size.height * scale)
+                .clipShape(NotchShape(topCornerRadius: r.top * scale, bottomCornerRadius: r.bottom * scale,
+                                      floating: geometry.kind == .pill))
+                .padding(.top, geometry.topInset * scale)
+        }
+        .frame(width: 180, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .animation(NitMotion.quick, value: geometry)
     }
 }
 
