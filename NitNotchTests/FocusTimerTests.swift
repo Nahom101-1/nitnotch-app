@@ -27,4 +27,10 @@ final class FocusTimerTests: XCTestCase {
         XCTAssertEqual(FocusTimerButton.clock(1499.2), "25:00")
         XCTAssertEqual(FocusTimerButton.clock(3900), "1:05:00")
     }
+
+    func testShortHeaderTime() {
+        XCTAssertEqual(FocusTimerButton.short(720), "12m")
+        XCTAssertEqual(FocusTimerButton.short(61), "2m")
+        XCTAssertEqual(FocusTimerButton.short(45), "45s")
+    }
 }

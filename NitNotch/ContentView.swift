@@ -449,7 +449,30 @@ struct ContentView: View {
                     
                     if self.vm.notchState == .open && !self.vm.isBatteryPopoverActive && !SharingStateManager.shared.preventNotchClose {
                         self.vm.close()
+                    } else if self.vm.notchState == .open && self.vm.isBatteryPopoverActive {
+                        self.closeWhenPointerLeavesPopover()
                     }
+                }
+            }
+        }
+    }
+
+    /// A popover (battery, timer, Today's soundtrack) keeps the notch open while you use it.
+    /// Once the pointer has been away from both the notch and the popover for about a second,
+    /// both close, as the notch would on its own.
+    private func closeWhenPointerLeavesPopover() {
+        hoverTask?.cancel()
+        hoverTask = Task { @MainActor in
+            var awayChecks = 0
+            while !Task.isCancelled, vm.notchState == .open, vm.isBatteryPopoverActive {
+                try? await Task.sleep(for: .milliseconds(400))
+                let pointer = NSEvent.mouseLocation
+                let overUs = NSApp.windows.contains { $0.isVisible && $0.frame.contains(pointer) }
+                awayChecks = overUs || isHovering ? 0 : awayChecks + 1
+                if awayChecks >= 3 {
+                    vm.isBatteryPopoverActive = false
+                    if !SharingStateManager.shared.preventNotchClose { vm.close() }
+                    return
                 }
             }
         }

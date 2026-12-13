@@ -67,6 +67,11 @@ struct FocusTimerButton: View {
                                     .rotationEffect(.degrees(-90))
                             }
                             .frame(width: 13, height: 13)
+                            Text(Self.short(focus.remaining(at: timeline.date)))
+                                .font(NitTheme.mono(NitTheme.Size.data))
+                                .monospacedDigit()
+                                .foregroundStyle(ink.secondaryText)
+                                .fixedSize()
                         }
                     }
                 } else {
@@ -113,6 +118,12 @@ struct FocusTimerButton: View {
         }
         // Keeps the notch open while the popover is up, like the battery's
         .onChange(of: showMenu) { vm.isBatteryPopoverActive = showMenu }
+    }
+
+    /// "12m", or seconds in the last minute: short enough for the header.
+    nonisolated static func short(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded(.up))
+        return total < 60 ? "\(total)s" : "\((total + 59) / 60)m"
     }
 
     /// "24:59", "1:05:00".

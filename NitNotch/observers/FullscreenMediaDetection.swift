@@ -41,8 +41,11 @@ final class FullscreenMediaDetector: ObservableObject {
         for space in spaces {
             if let uuid = space.screenUUID {
                 let shouldDetect: Bool
-                if Defaults[.hideNotchOption] == .nowPlayingOnly, let musicSourceBundle = MusicManager.shared.bundleIdentifier  {
-                    shouldDetect = space.runningApps.contains(musicSourceBundle)
+                if Defaults[.hideNotchOption] == .nowPlayingOnly {
+                    // Only a full-screen player (a video, the music app) hides the notch; with
+                    // nothing playing there's nothing to hide for, so a full-screen terminal or
+                    // editor keeps the timer, lyrics and alerts
+                    shouldDetect = MusicManager.shared.bundleIdentifier.map { space.runningApps.contains($0) } ?? false
                 } else {
                     shouldDetect = true
                 }
