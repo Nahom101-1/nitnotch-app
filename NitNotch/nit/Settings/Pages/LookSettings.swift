@@ -297,6 +297,7 @@ private struct NotchMaterialSection: View {
                 ForEach(NotchMaterial.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented)
+            MaterialPreview(look: GlassLook.look(material, strength: strength))
             if material != .solid {
                 Slider(value: $strength, in: 0...1) {
                     Text("See-through")
@@ -315,10 +316,48 @@ private struct NotchMaterialSection: View {
         } footer: {
             Text(material == .solid
                  ? "Solid black, like the camera housing."
-                 : "Liquid Glass: what's behind the notch shows through. On a MacBook with a notch, the part level with the camera stays black.")
+                 : "Liquid Glass: black through the top row, where the notch meets the screen edge, clearing towards the bottom so what's behind shows through.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 }
 
+
+/// A small open notch over a colourful backdrop, faded the way the real one is. The real
+/// glass also blurs; this sketch only shows how dark each part is.
+struct MaterialPreview: View {
+    let look: GlassLook?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [.orange, .pink, .purple, .blue], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay(alignment: .bottomLeading) {
+                    Text("Your desktop")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .padding(8)
+                }
+            NotchShape(topCornerRadius: 8, bottomCornerRadius: 16)
+                .fill(look.map { LinearGradient(stops: NotchGlass.fade($0, solidUntil: 0.28), startPoint: .top, endPoint: .bottom) }
+                      ?? LinearGradient(colors: [.black], startPoint: .top, endPoint: .bottom))
+                .overlay(alignment: .top) {
+                    HStack {
+                        Image(systemName: "music.note")
+                        Spacer()
+                        Image(systemName: "gearshape")
+                    }
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .padding(.horizontal, 22)
+                    .padding(.top, 7)
+                }
+                .overlay { if look != nil { GlassRim(shape: NotchShape(topCornerRadius: 8, bottomCornerRadius: 16)) } }
+                .frame(width: 240, height: 84)
+        }
+        .frame(height: 112)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .animation(NitMotion.quick, value: look)
+        .accessibilityHidden(true)
+    }
+}
