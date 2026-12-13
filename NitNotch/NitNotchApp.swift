@@ -50,7 +50,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow?
     let vm: NotchViewModel = .init()
     @ObservedObject var coordinator = NotchCoordinator.shared
-    var quickShareService = QuickShareService.shared
     var whatsNewWindow: NSWindow?
     var timer: Timer?
     var closeNotchTask: Task<Void, Never>?

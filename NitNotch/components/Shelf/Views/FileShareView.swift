@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 
 struct FileShareView: View {
     @EnvironmentObject private var vm: NotchViewModel
-    @StateObject private var quickShare = QuickShareService.shared
+    @StateObject private var quickShare = ShareCenter.shared
     @Default(.quickShareProvider) var quickShareProvider: String
 
     @State private var hostView: NSView?
@@ -20,8 +20,8 @@ struct FileShareView: View {
     @State private var isProcessing = false
     @State private var isHovering = false
     
-    private var selectedProvider: QuickShareProvider {
-        quickShare.availableProviders.first(where: { $0.id == quickShareProvider }) ?? QuickShareProvider(id: "System Share Menu", imageData: nil, supportsRawText: true)
+    private var selectedProvider: ShareTarget {
+        quickShare.availableProviders.first(where: { $0.id == quickShareProvider }) ?? ShareTarget.shareMenu
     }
 
     var body: some View {

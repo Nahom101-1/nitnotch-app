@@ -181,7 +181,7 @@ struct ContentView: View {
                                 try? await Task.sleep(for: .milliseconds(100))
                                 guard !Task.isCancelled else { return }
                                 await MainActor.run {
-                                    if self.vm.notchState == .open && !self.isHovering && !self.vm.isBatteryPopoverActive && !SharingStateManager.shared.preventNotchClose {
+                                    if self.vm.notchState == .open && !self.isHovering && !self.vm.isBatteryPopoverActive && !ShareCenter.shared.preventNotchClose {
                                         self.vm.close()
                                     }
                                 }
@@ -195,18 +195,18 @@ struct ContentView: View {
                             }
                         }
                         EscapeToClose.shared.set(active: newState == .open, for: vm) { [weak vm] in
-                            guard let vm, !SharingStateManager.shared.preventNotchClose else { return }
+                            guard let vm, !ShareCenter.shared.preventNotchClose else { return }
                             vm.close()
                         }
                     }
                     .onChange(of: vm.isBatteryPopoverActive) {
-                        if !vm.isBatteryPopoverActive && !isHovering && vm.notchState == .open && !SharingStateManager.shared.preventNotchClose {
+                        if !vm.isBatteryPopoverActive && !isHovering && vm.notchState == .open && !ShareCenter.shared.preventNotchClose {
                             hoverTask?.cancel()
                             hoverTask = Task {
                                 try? await Task.sleep(for: .milliseconds(100))
                                 guard !Task.isCancelled else { return }
                                 await MainActor.run {
-                                    if !self.vm.isBatteryPopoverActive && !self.isHovering && self.vm.notchState == .open && !SharingStateManager.shared.preventNotchClose {
+                                    if !self.vm.isBatteryPopoverActive && !self.isHovering && self.vm.notchState == .open && !ShareCenter.shared.preventNotchClose {
                                         self.vm.close()
                                     }
                                 }
@@ -269,7 +269,7 @@ struct ContentView: View {
 
                 vm.dropEvent = false
                 // A drag that left the drop zone but is still over the notch keeps it open
-                if !SharingStateManager.shared.preventNotchClose && !isHovering {
+                if !ShareCenter.shared.preventNotchClose && !isHovering {
                     vm.close()
                 }
             }
@@ -462,7 +462,7 @@ struct ContentView: View {
                         withAnimation(NitMotion.morph) { self.vm.isPeeking = false }
                     }
                     
-                    if self.vm.notchState == .open && !self.vm.isBatteryPopoverActive && !SharingStateManager.shared.preventNotchClose {
+                    if self.vm.notchState == .open && !self.vm.isBatteryPopoverActive && !ShareCenter.shared.preventNotchClose {
                         self.vm.close()
                     } else if self.vm.notchState == .open && self.vm.isBatteryPopoverActive {
                         self.closeWhenPointerLeavesPopover()
@@ -486,7 +486,7 @@ struct ContentView: View {
                 awayChecks = overUs || isHovering ? 0 : awayChecks + 1
                 if awayChecks >= 3 {
                     vm.isBatteryPopoverActive = false
-                    if !SharingStateManager.shared.preventNotchClose { vm.close() }
+                    if !ShareCenter.shared.preventNotchClose { vm.close() }
                     return
                 }
             }
@@ -536,7 +536,7 @@ struct ContentView: View {
             withAnimation(animationSpring) {
                 isHovering = false
             }
-            if !SharingStateManager.shared.preventNotchClose { 
+            if !ShareCenter.shared.preventNotchClose { 
                 gestureProgress = .zero
                 vm.close()
             }

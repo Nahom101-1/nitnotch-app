@@ -405,7 +405,7 @@ enum AirDropGlyph {
 
     /// Dots trail behind it, then the item count.
     struct Right: View {
-        @ObservedObject var sharing = SharingStateManager.shared
+        @ObservedObject var sharing = ShareCenter.shared
         var body: some View {
             GlyphClock { t in
                 HStack(spacing: 3) {

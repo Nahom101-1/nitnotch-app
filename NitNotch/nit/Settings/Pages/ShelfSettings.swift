@@ -12,7 +12,7 @@ struct ShelfSettings: View {
     @Default(.trayScreenshots) var trayScreenshots
     @Default(.trayClearAfter) var trayClearAfter
     @Default(.trayExcludedApps) var trayExcludedApps
-    @StateObject private var quickShareService = QuickShareService.shared
+    @StateObject private var quickShareService = ShareCenter.shared
     @ObservedObject private var screenshots = FolderWatcher.screenshots
     @ObservedObject private var downloads = FolderWatcher.downloads
     @Default(.trayDownloads) var trayDownloads
@@ -111,7 +111,7 @@ struct ShelfSettings: View {
     }
 
     @ViewBuilder
-    private func providerIcon(_ provider: QuickShareProvider) -> some View {
+    private func providerIcon(_ provider: ShareTarget) -> some View {
         if let data = provider.imageData, let image = NSImage(data: data) {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
         } else {

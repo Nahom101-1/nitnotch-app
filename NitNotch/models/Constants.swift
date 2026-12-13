@@ -127,7 +127,7 @@ extension Defaults.Keys {
     // MARK: Shelf
     static let showShelf = Key<Bool>("showShelf", default: true)
     static let openShelfByDefault = Key<Bool>("openShelfByDefault", default: true)
-    static let quickShareProvider = Key<String>("quickShareProvider", default: QuickShareProvider.defaultProvider.id)
+    static let quickShareProvider = Key<String>("quickShareProvider", default: ShareTarget.airDropID)
     static let copyOnDrag = Key<Bool>("copyOnDrag", default: false)
     static let autoRemoveShelfItems = Key<Bool>("autoRemoveShelfItems", default: false)
     static let expandedDragDetection = Key<Bool>("expandedDragDetection", default: true)

@@ -167,7 +167,7 @@ class NotchViewModel: NSObject, ObservableObject {
 
     func close() {
         // Do not close while a share picker or sharing service is active
-        if SharingStateManager.shared.preventNotchClose {
+        if ShareCenter.shared.preventNotchClose {
             return
         }
         // Callers used to close without an animation, so only part of the notch animated

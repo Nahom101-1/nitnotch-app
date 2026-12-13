@@ -15,6 +15,14 @@ remains so it can be replaced on purpose, area by area.
   client) was dropped. By the line-match measure below: **53 % → 46 %** of meaningful lines still
   match upstream verbatim (it over-counts slightly: generic lines match even when written fresh).
 
+- **2026-12-13, more rewrites:** dead code removed (≈850 lines); rewritten: volume,
+  brightness and keyboard light, battery, camera, calendar data, the player's button layout,
+  media keys, NotchCoordinator, and sharing and dropping (`nit/Share/`). Now **30 %** by the
+  line-match measure.
+- **What's left, largest first:** `NitNotchApp` and `ContentView` (the window and notch
+  scaffold), `ShelfItem` and temp-file storage, `CalendarView`'s list, `XPCHelperClient` and
+  the helper, `NotchHomeView`, `NotchViewModel`, `PanGesture`, `Constants`.
+
 ## Where it stood before the rewrites (measured 2026-12-13)
 
 `git blame` on the `independence` branch, which keeps the full history: a line counts as

@@ -145,7 +145,7 @@ final class ShelfStateViewModel: ObservableObject {
         isLoading = true
         Metrics.shared.count(.shelfDrops)
         Task { [weak self] in
-            let dropped = await ShelfDropService.items(from: providers)
+            let dropped = await TrayDrops.items(from: providers)
             await MainActor.run {
                 self?.add(dropped)
                 self?.isLoading = false

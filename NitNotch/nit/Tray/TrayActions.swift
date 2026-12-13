@@ -76,8 +76,8 @@ enum TrayActions {
         }
         guard !payload.isEmpty else { return }
         let anchor = items.first.flatMap { anchors.object(forKey: $0.id.uuidString as NSString) }
-        let provider = QuickShareProvider(id: "System Share Menu", imageData: nil, supportsRawText: true)
-        Task { await QuickShareService.shared.shareFilesOrText(payload, using: provider, from: anchor) }
+        let provider = ShareTarget.shareMenu
+        Task { await ShareCenter.shared.shareFilesOrText(payload, using: provider, from: anchor) }
     }
 
     /// The first line of a text, short enough for the share menu's header.

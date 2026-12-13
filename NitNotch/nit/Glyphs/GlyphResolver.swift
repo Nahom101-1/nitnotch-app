@@ -58,7 +58,7 @@ enum GlyphResolver {
             return .hud(sneak.type)
         }
         if let feedback = MusicFeedback.shared.current { return .musicFeedback(feedback) }
-        if SharingStateManager.shared.isAirDropping { return .airDrop }
+        if ShareCenter.shared.isAirDropping { return .airDrop }
         if let ping = PingCenter.shared.current { return .ping(ping.status) }
         if BluetoothAudioManager.shared.recentConnection != nil { return .buds }
         if coordinator.expandingView.show, coordinator.expandingView.type == .battery,
@@ -95,7 +95,7 @@ final class GlyphSources: ObservableObject {
         let publishers: [AnyPublisher<Void, Never>] = [
             NotchCoordinator.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             MusicManager.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
-            SharingStateManager.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
+            ShareCenter.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             BluetoothAudioManager.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             FocusTimerManager.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             PingCenter.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
