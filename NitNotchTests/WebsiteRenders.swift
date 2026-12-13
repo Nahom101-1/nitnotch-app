@@ -50,9 +50,20 @@ final class WebsiteRenders: XCTestCase {
               sun: NSColor(srgbRed: 1, green: 0.83, blue: 0.55, alpha: 1), stripes: NSColor(srgbRed: 0.2, green: 0.04, blue: 0.24, alpha: 1))
     }
 
-    private func playSample() {
+    private var tidePool: NSImage {
+        cover(NSColor(srgbRed: 0.45, green: 0.85, blue: 0.95, alpha: 1), NSColor(srgbRed: 0.04, green: 0.18, blue: 0.42, alpha: 1),
+              sun: NSColor(srgbRed: 0.93, green: 0.98, blue: 1, alpha: 1), stripes: NSColor(srgbRed: 0.03, green: 0.12, blue: 0.3, alpha: 1))
+    }
+
+    private var greenRoom: NSImage {
+        cover(NSColor(srgbRed: 0.75, green: 0.93, blue: 0.45, alpha: 1), NSColor(srgbRed: 0.06, green: 0.3, blue: 0.2, alpha: 1),
+              sun: NSColor(srgbRed: 1, green: 0.95, blue: 0.6, alpha: 1), stripes: NSColor(srgbRed: 0.04, green: 0.22, blue: 0.14, alpha: 1))
+    }
+
+    private func playSample(title: String = "Velvet Hours", artist: String = "The Lanterns", album: String = "Night Drive",
+                            art: NSImage? = nil) {
         MusicManager.shared.showPreviewSong(
-            title: "Velvet Hours", artist: "The Lanterns", album: "Night Drive", art: velvetHours,
+            title: title, artist: artist, album: album, art: art ?? velvetHours,
             duration: 214, elapsed: 77,
             lyrics: [(0, "We drove all night with the windows down"), (60, "So the city could hear us sing"),
                      (120, "And the radio sang it back")])
@@ -95,6 +106,14 @@ final class WebsiteRenders: XCTestCase {
 
     func testOpenPlayer() throws {
         playSample()
+        try saveOpenPlayer("open-player")
+        playSample(title: "Low Tide", artist: "Maren Vale", album: "Harbour Lights", art: tidePool)
+        try saveOpenPlayer("open-player-blue")
+        playSample(title: "Green Room", artist: "Juniper Ash", album: "Houseplants", art: greenRoom)
+        try saveOpenPlayer("open-player-green")
+    }
+
+    private func saveOpenPlayer(_ name: String) throws {
         let vm = NotchViewModel()
         vm.open()
         @Namespace var namespace
@@ -108,7 +127,7 @@ final class WebsiteRenders: XCTestCase {
         .background { CoverWash() }
         .clipShape(NotchShape(topCornerRadius: cornerRadiusInsets.opened.top, bottomCornerRadius: cornerRadiusInsets.opened.bottom))
         .environmentObject(vm)
-        try save(view, "open-player")
+        try save(view, name)
     }
 
     func testClosedNotchMoments() throws {

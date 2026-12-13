@@ -62,3 +62,30 @@ if (reduced) {
 } else {
   loop();
 }
+
+// Sections ease in as they scroll into view
+const io = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    entry.target.classList.add("in");
+    io.unobserve(entry.target);
+  }
+}, { threshold: 0.15 });
+if (!reduced) {
+  for (const el of document.querySelectorAll(".band > *:not(.kicker)")) {
+    el.classList.add("reveal");
+    io.observe(el);
+  }
+}
+
+// The colours section cycles through three covers
+const covers = [...document.querySelectorAll(".stack img")];
+let cover = covers.length - 1;
+if (!reduced && covers.length) {
+  setInterval(() => {
+    covers[cover].classList.remove("on");
+    cover = (cover + 1) % covers.length;
+    covers[cover].classList.add("on");
+  }, 3000);
+}
+
