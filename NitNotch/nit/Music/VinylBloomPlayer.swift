@@ -74,10 +74,10 @@ struct VinylBloomPlayer: View {
     private var titleBlock: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(musicManager.isPlaying ? "Now spinning" : "Paused")
+                Text(musicManager.songTitle.isEmpty ? "Ready" : musicManager.isPlaying ? "Now spinning" : "Paused")
                     .nitLabel(palette.accent)
                 // One size for every song; long titles truncate and show in full on hover
-                Text(musicManager.songTitle)
+                Text(musicManager.songTitle.isEmpty ? "Nothing playing" : musicManager.songTitle)
                     .font(NitTheme.titleSerif(NitTheme.Size.title))
                     .foregroundStyle(palette.primaryText)
                     .lineLimit(1)
@@ -96,6 +96,7 @@ struct VinylBloomPlayer: View {
     }
 
     private var subtitle: String {
+        if musicManager.songTitle.isEmpty { return "Play something in Spotify, Music or your browser." }
         let parts = [musicManager.artistName, musicManager.album].filter { !$0.isEmpty }
         return parts.joined(separator: " — ")
     }

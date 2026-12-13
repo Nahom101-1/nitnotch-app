@@ -101,9 +101,10 @@ class SpotifyController: MediaControllerProtocol {
         guard descriptor.numberOfItems >= 10 else { return }
         
         let isPlaying = descriptor.atIndex(1)?.booleanValue ?? false
-        let currentTrack = descriptor.atIndex(2)?.stringValue ?? "Unknown"
-        let currentTrackArtist = descriptor.atIndex(3)?.stringValue ?? "Unknown"
-        let currentTrackAlbum = descriptor.atIndex(4)?.stringValue ?? "Unknown"
+        // Nothing loaded reads as empty, not as a song called "Unknown"
+        let currentTrack = descriptor.atIndex(2)?.stringValue ?? ""
+        let currentTrackArtist = descriptor.atIndex(3)?.stringValue ?? ""
+        let currentTrackAlbum = descriptor.atIndex(4)?.stringValue ?? ""
         let currentTime = descriptor.atIndex(5)?.doubleValue ?? 0
         let duration = (descriptor.atIndex(6)?.doubleValue ?? 0)/1000
         let isShuffled = descriptor.atIndex(7)?.booleanValue ?? false
@@ -190,7 +191,7 @@ class SpotifyController: MediaControllerProtocol {
                 set artworkURL to artwork url of current track
                 return {playerState, currentTrackName, currentTrackArtist, currentTrackAlbum, trackPosition, trackDuration, shuffleState, repeatState, currentVolume, artworkURL}
             on error
-                return {false, "Unknown", "Unknown", "Unknown", 0, 0, false, false, 50, ""}
+                return {false, "", "", "", 0, 0, false, false, 50, ""}
             end try
         end tell
         """
