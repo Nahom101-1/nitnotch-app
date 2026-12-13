@@ -41,6 +41,11 @@ remains so it can be replaced on purpose, area by area.
   decide whether the remaining lines are a copyright concern, or whether, for example, the
   settings keys should be renamed with a migration. Until then the app stays GPL-3.0.
 
+- **2026-12-13, later:** the share target, onboarding, header, notch shape, settings keys
+  (same stored names) and the last small files rewritten; **no source file carries an upstream
+  author header**. Distinctive measure: **5.1 %**, all generic declarations and one-line
+  toggles. The switch itself is prepared in `LICENSE-SWITCH.md`, waiting for legal review.
+
 ## Where it stood before the rewrites (measured 2026-12-13)
 
 `git blame` on the `independence` branch, which keeps the full history: a line counts as
