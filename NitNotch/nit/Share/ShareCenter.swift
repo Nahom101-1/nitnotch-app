@@ -72,7 +72,7 @@ final class ShareCenter: ObservableObject {
 
     /// A service's icon at the size settings shows it. Its full TIFF holds every
     /// representation up to 1024 pt, tens of megabytes per service.
-    private static func iconPNG(_ image: NSImage, side: Int = 64) -> Data? {
+    static func iconPNG(_ image: NSImage, side: Int = 64) -> Data? {
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
                                          samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                          colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
