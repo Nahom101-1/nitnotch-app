@@ -17,8 +17,8 @@ total = 0
 for r in releases:
     dmgs = sum(a["n"] for a in r["assets"] if a["name"].endswith(".dmg"))
     total += dmgs
-    print(f"{r[\"tag\"]:10} {r[\"date\"][:10]}   {dmgs:6d} app downloads")
+    print(f"{r["tag"]:10} {r["date"][:10]}   {dmgs:6d} app downloads")
     for a in r["assets"]:
-        print(f"    {a[\"n\"]:6d}  {a[\"name\"]}")
+        print(f"    {a["n"]:6d}  {a["name"]}")
 print(f"\nAll releases: {total} app downloads")
 '
