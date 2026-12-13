@@ -38,6 +38,8 @@ class NotchViewModel: NSObject, ObservableObject {
 
     @Published var notchSize: CGSize = getClosedNotchSize()
     @Published var closedNotchSize: CGSize = getClosedNotchSize()
+    /// What the closed notch is on this screen: the real notch, NitNotch's own, or a pill.
+    @Published var notchKind: NotchGeometry.Kind = notchGeometry().kind
     
     let webcamManager = WebcamManager.shared
     @Published var isCameraExpanded: Bool = false
@@ -59,6 +61,7 @@ class NotchViewModel: NSObject, ObservableObject {
         self.screenUUID = screenUUID
         notchSize = getClosedNotchSize(screenUUID: screenUUID)
         closedNotchSize = notchSize
+        notchKind = notchGeometry(screenUUID: screenUUID).kind
 
         Publishers.CombineLatest3($dropZoneTargeting, $dragDetectorTargeting, $generalDropTargeting)
             .map { shelf, drag, general in
@@ -105,9 +108,9 @@ class NotchViewModel: NSObject, ObservableObject {
 
     // Computed property for effective notch height
     var effectiveClosedNotchHeight: CGFloat {
-        let currentScreen = screenUUID.flatMap { NSScreen.screen(withUUID: $0) }
-        let noNotchAndFullscreen = hideOnClosed && (currentScreen?.safeAreaInsets.top ?? 0 <= 0 || currentScreen == nil)
-        return noNotchAndFullscreen ? 0 : closedNotchSize.height
+        // In full screen, a real notch stays (it's black hardware anyway); NitNotch's own
+        // notch or pill gets out of the way
+        hideOnClosed && notchKind != .hardwareNotch ? 0 : closedNotchSize.height
     }
 
     var chinHeight: CGFloat {
@@ -169,8 +172,10 @@ class NotchViewModel: NSObject, ObservableObject {
         }
         // Callers used to close without an animation, so only part of the notch animated
         withAnimation(NitMotion.close) {
-            self.notchSize = getClosedNotchSize(screenUUID: self.screenUUID)
-            self.closedNotchSize = self.notchSize
+            let geometry = notchGeometry(screenUUID: self.screenUUID)
+            self.notchSize = geometry.size
+            self.closedNotchSize = geometry.size
+            self.notchKind = geometry.kind
             self.notchState = .closed
             self.isPeeking = false
             NotchWindow.acceptsKeyboard = false

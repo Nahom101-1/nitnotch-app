@@ -32,7 +32,7 @@ struct NotchHeader: View {
                 Rectangle()
                     // The cover wash keeps the hardware-notch band black itself; a painted
                     // notch here sits lower than the real camera housing and shows on colour
-                    .fill(!musicManager.isMusicActive && NSScreen.screen(withUUID: coordinator.selectedScreenUUID)?.safeAreaInsets.top ?? 0 > 0 ? .black : .clear)
+                    .fill(!musicManager.isMusicActive && vm.notchKind == .hardwareNotch ? .black : .clear)
                     .frame(width: vm.closedNotchSize.width)
                     .mask {
                         NotchShape()

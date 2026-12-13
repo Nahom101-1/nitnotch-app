@@ -562,7 +562,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             vm.screenUUID = selectedScreen.displayUUID
-            vm.notchSize = getClosedNotchSize(screenUUID: selectedScreen.displayUUID)
+            let geometry = notchGeometry(screenUUID: selectedScreen.displayUUID)
+            vm.notchSize = geometry.size
+            vm.notchKind = geometry.kind
 
             if window == nil {
                 window = createNotchWindow(for: selectedScreen, with: vm)
