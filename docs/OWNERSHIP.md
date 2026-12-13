@@ -23,6 +23,24 @@ remains so it can be replaced on purpose, area by area.
   scaffold), `ShelfItem` and temp-file storage, `CalendarView`'s list, `XPCHelperClient` and
   the helper, `NotchHomeView`, `NotchViewModel`, `PanGesture`, `Constants`.
 
+- **2026-12-13, end of day:** the app scaffold (`NitNotchApp`, now `nit/App/NotchDisplays` and
+  `NotchDragWatch`), `ContentView`, `NotchViewModel`, `NotchCoordinator`, the Tray model, saving
+  and bookmarks, the helper and its client, sizing, the notch window and Space (the MPL-licensed
+  `CGSSpace` from Parrot is replaced too), media keys, drag detection, the settings window and
+  more are rewritten or removed.
+- **A fairer measure.** The plain line match below over-counts: ordinary lines like
+  `.transition(.opacity)` match in any SwiftUI app. Counting only *distinctive* upstream lines
+  (longer than 40 characters and occurring once in upstream) gives **36 % this morning → 7.7 %**
+  (374 of 4,848 long lines).
+- **What remains is mostly functional, not creative:**
+  - settings key declarations in `models/Constants.swift` (64 lines). Their names must stay
+    exactly as they are so users' saved settings keep working;
+  - single settings toggles (`Defaults.Toggle("Show on all displays", key: .showOnAllDisplays)`);
+  - a few lines in each of about 15 rewritten files, for example `case .text(let string):`.
+- **Before changing `LICENSE`:** have a lawyer review this list and the git history. They
+  decide whether the remaining lines are a copyright concern, or whether, for example, the
+  settings keys should be renamed with a migration. Until then the app stays GPL-3.0.
+
 ## Where it stood before the rewrites (measured 2026-12-13)
 
 `git blame` on the `independence` branch, which keeps the full history: a line counts as
@@ -79,6 +97,9 @@ done
 ```
 
 After the `independence` history is retired, keep a copy of it, since the measurement needs it.
+
+Distinctive-line measure (closer to "copied expression"): only lines over 40 characters that
+occur exactly once in upstream count; see the end of this section for the script it extends.
 
 On the fresh-history branch (`app-main`), blame can't see upstream. This line-match estimate works
 anywhere the upstream commit's objects exist: it counts current non-trivial lines that appear
