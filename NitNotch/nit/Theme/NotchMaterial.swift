@@ -56,7 +56,8 @@ struct GlassLook: Equatable {
         }
         // The closed notch holds small glyphs: always a little darker
         let shade = closed ? min(darkening + 0.22, 0.85) : darkening
-        return GlassLook(darkening: max(shade, minimumDarkening), clearGlass: material == .clear)
+        // Only Smoked uses the frosted glass; the others the clearest the system has
+        return GlassLook(darkening: max(shade, minimumDarkening), clearGlass: material != .smoked)
     }
 
     /// The look from settings.
@@ -83,17 +84,17 @@ struct NotchGlass: View {
     /// The darkening from top to bottom: 1 (black) through `solidUntil`, then a curve down to
     /// the bottom edge's level, which the material and strength set.
     static func fade(_ look: GlassLook, solidUntil: CGFloat?) -> [Gradient.Stop] {
-        let bottom = max(0.04, look.darkening * 0.3)
+        let bottom = max(0.02, look.darkening * 0.2)
         // A pill floats free: no black edge, just darker at the top than the bottom
         let start = solidUntil ?? 0
         let top = solidUntil == nil ? min(1, look.darkening * 1.6) : 1
         var stops: [Gradient.Stop] = []
         if start > 0 { stops.append(.init(color: .black.opacity(top), location: 0)) }
-        for step in 0...6 {
-            let u = Double(step) / 6
-            // Eased: the upper part (title, controls) stays readable, the bottom clears
-            let level = bottom + (top - bottom) * pow(1 - u, 1.8)
-            stops.append(.init(color: .black.opacity(level), location: start + (1 - start) * u))
+        for step in 0...8 {
+            let u = Double(step) / 8
+            // Clears quickly under the black band, then lingers nearly clear to the bottom
+            let level = bottom + (top - bottom) * pow(1 - u, 2.6)
+            stops.append(.init(color: .black.opacity(level), location: start + (1 - start) * Double(u)))
         }
         return stops
     }
@@ -136,7 +137,7 @@ private struct GlassBackdrop: NSViewRepresentable {
         if #available(macOS 26.0, *), let glass = view as? NSGlassEffectView {
             glass.style = clear ? .clear : .regular
             glass.cornerRadius = 0
-            glass.tintColor = tint?.withAlphaComponent(0.35)
+            glass.tintColor = tint?.withAlphaComponent(0.2)
         }
     }
 }

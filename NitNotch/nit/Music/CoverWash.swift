@@ -57,9 +57,9 @@ struct CoverWash: View {
             if let glass {
                 NotchGlass(look: glass,
                            tint: tintWithAlbum && musicManager.isMusicActive ? musicManager.coverPalette.background : nil,
-                           // Black where it meets the screen edge (pixels off, like the camera
+                           // Black through the header row (pixels off, one with the camera
                            // housing), clearing towards the bottom; a pill floats free
-                           solidUntil: vm.notchKind == .pill ? nil : (vm.notchState == .open ? notchBand : 0))
+                           solidUntil: vm.notchKind == .pill ? nil : (vm.notchState == .open ? blackUntil : 0))
                     .transition(.opacity)
             } else {
                 Color.black
