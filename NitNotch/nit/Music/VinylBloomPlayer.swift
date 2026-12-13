@@ -332,6 +332,8 @@ struct VinylSleeveView: View {
                         Button(action: tap) {
                             sleeve(art: shown.art, side: side)
                         }
+                        .accessibilityLabel("Album cover, \(musicManager.album.isEmpty ? musicManager.songTitle : musicManager.album)")
+                        .accessibilityHint("Opens the music app. Drag it out to share the song.")
                         // Drag the cover out to share: a printed card for image targets, the link for text
                         .onDrag { ShareCardStore.shared.itemProvider() }
                         // A new song: the old sleeve drops away and the new one flips in
