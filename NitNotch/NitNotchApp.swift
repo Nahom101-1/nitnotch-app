@@ -304,7 +304,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Unit tests run inside the app; they need its code, not its windows
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
         NitTheme.registerFonts()
-        BluetoothAudioManager.shared.start()
+        // After the notch is up: the first start waits for the Bluetooth permission prompt
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            MainActor.assumeIsolated { BluetoothAudioManager.shared.follow() }
+        }
         FocusTimerManager.shared.installShortcut()
         TrackChangeFlash.shared.start()
         SpotifyStore.shared.start()
