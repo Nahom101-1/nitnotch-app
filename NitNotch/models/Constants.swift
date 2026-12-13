@@ -2,153 +2,113 @@
 //  Constants.swift
 //  NitNotch
 //
-//  Created by Richard Kunkli on 2024. 10. 17..
+//  Settings keys, and the small types they store. The stored names (the strings) must never
+//  change: they're where every user's settings live.
 //
 
-import SwiftUI
 import Defaults
-
-private let availableDirectories = FileManager
-    .default
-    .urls(for: .documentDirectory, in: .userDomainMask)
-let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-let bundleIdentifier = Bundle.main.bundleIdentifier!
-let appVersion = "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))"
-
-let temporaryDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-let spacing: CGFloat = 16
+import SwiftUI
 
 enum CalendarSelectionState: Codable, Defaults.Serializable {
     case all
     case selected(Set<String>)
 }
 
+/// In full screen, NitNotch's own notch or pill steps aside: always, only for the music app, never.
 enum HideNotchOption: String, Defaults.Serializable {
-    case always
-    case nowPlayingOnly
-    case never
+    case always, nowPlayingOnly, never
 }
 
-// Define notification names at file scope
 extension Notification.Name {
+    /// The music source was changed in settings or onboarding.
     static let mediaControllerChanged = Notification.Name("mediaControllerChanged")
 }
 
-// Media controller types for selection in settings
+/// Where NitNotch follows music from. Raw values are what's saved.
 enum MediaControllerType: String, CaseIterable, Identifiable, Defaults.Serializable {
     case nowPlaying = "Now Playing"
     case appleMusic = "Apple Music"
     case spotify = "Spotify"
-    // "YouTube Music" was removed; a stored value of it no longer decodes and reads as the
+    // "YouTube Music" was removed; a saved value of it no longer decodes and reads as the
     // default, Now Playing, which follows YouTube Music in a browser
-    
-    var id: String { self.rawValue }
+
+    var id: String { rawValue }
 }
 
-// Action to perform when Option (⌥) is held while pressing media keys
+/// What ⌥ with a volume or brightness key does. Raw values are what's saved.
 enum OptionKeyAction: String, CaseIterable, Identifiable, Defaults.Serializable {
     case openSettings = "Open System Settings"
     case showHUD = "Show HUD"
     case none = "No Action"
 
-    var id: String { self.rawValue }
+    var id: String { rawValue }
 }
 
 extension Defaults.Keys {
-    // MARK: General
-    static let menubarIcon = Key<Bool>("menubarIcon", default: true)
-    static let showOnAllDisplays = Key<Bool>("showOnAllDisplays", default: false)
-    static let automaticallySwitchDisplay = Key<Bool>("automaticallySwitchDisplay", default: true)
-    
-    // MARK: Behavior
-    static let minimumHoverDuration = Key<TimeInterval>("minimumHoverDuration", default: 0.3)
-    static let enableHaptics = Key<Bool>("enableHaptics", default: true)
-    static let openNotchOnHover = Key<Bool>("openNotchOnHover", default: true)
-    static let extendHoverArea = Key<Bool>("extendHoverArea", default: false)
-    static let notchHeightMode = Key<WindowHeightMode>(
-        "notchHeightMode",
-        default: WindowHeightMode.matchRealNotchSize
-    )
-    static let nonNotchHeightMode = Key<WindowHeightMode>(
-        "nonNotchHeightMode",
-        default: WindowHeightMode.matchMenuBar
-    )
-    static let nonNotchHeight = Key<CGFloat>("nonNotchHeight", default: 32)
-    static let notchHeight = Key<CGFloat>("notchHeight", default: 32)
-    //static let openLastTabByDefault = Key<Bool>("openLastTabByDefault", default: false)
-    static let showOnLockScreen = Key<Bool>("showOnLockScreen", default: false)
-    static let hideFromScreenRecording = Key<Bool>("hideFromScreenRecording", default: false)
-    
-    // MARK: Appearance
-    //static let alwaysShowTabs = Key<Bool>("alwaysShowTabs", default: true)
-    static let showMirror = Key<Bool>("showMirror", default: true)
-    static let mirrorShape = Key<MirrorShapeEnum>("mirrorShape", default: MirrorShapeEnum.rectangle)
-    static let settingsIconInNotch = Key<Bool>("settingsIconInNotch", default: true)
-    static let enableShadow = Key<Bool>("enableShadow", default: true)
-    static let cornerRadiusScaling = Key<Bool>("cornerRadiusScaling", default: true)
+    /// A key with its default, typed by the default.
+    fileprivate static func key<Value: Defaults.Serializable>(_ name: String, _ value: Value) -> Key<Value> {
+        Key(name, default: value)
+    }
 
-    static let showNotHumanFace = Key<Bool>("showNotHumanFace", default: false)
-    static let showCalendar = Key<Bool>("showCalendar", default: false)
-    static let hideCompletedReminders = Key<Bool>("hideCompletedReminders", default: true)
-    static let useMusicVisualizer = Key<Bool>("useMusicVisualizer", default: true)
-    
+    // MARK: The notch and its window
+    static let menubarIcon = key("menubarIcon", true)
+    static let showOnAllDisplays = key("showOnAllDisplays", false)
+    static let automaticallySwitchDisplay = key("automaticallySwitchDisplay", true)
+    static let minimumHoverDuration = key("minimumHoverDuration", TimeInterval(0.3))
+    static let enableHaptics = key("enableHaptics", true)
+    static let openNotchOnHover = key("openNotchOnHover", true)
+    static let extendHoverArea = key("extendHoverArea", false)
+    static let notchHeightMode = key("notchHeightMode", WindowHeightMode.matchRealNotchSize)
+    static let notchHeight = key("notchHeight", CGFloat(32))
+    static let showOnLockScreen = key("showOnLockScreen", false)
+    static let hideFromScreenRecording = key("hideFromScreenRecording", false)
+    static let hideTitleBar = key("hideTitleBar", true)
+    static let hideNotchOption = key("hideNotchOption", HideNotchOption.nowPlayingOnly)
+
+    // MARK: Look
+    static let showMirror = key("showMirror", true)
+    static let mirrorShape = key("mirrorShape", MirrorShapeEnum.rectangle)
+    static let settingsIconInNotch = key("settingsIconInNotch", true)
+    static let enableShadow = key("enableShadow", true)
+    static let cornerRadiusScaling = key("cornerRadiusScaling", true)
+    static let showNotHumanFace = key("showNotHumanFace", false)
+    static let useCustomAccentColor = key("useCustomAccentColor", false)
+    static let customAccentColorData = key("customAccentColorData", Data?.none)
+
     // MARK: Gestures
-    static let enableGestures = Key<Bool>("enableGestures", default: true)
-    static let closeGestureEnabled = Key<Bool>("closeGestureEnabled", default: true)
-    static let gestureSensitivity = Key<CGFloat>("gestureSensitivity", default: 200.0)
-    
-    // MARK: Media playback
-    static let coloredSpectrogram = Key<Bool>("coloredSpectrogram", default: true)
-    static let waitInterval = Key<Double>("waitInterval", default: 3)
-    static let enableLyrics = Key<Bool>("enableLyrics", default: false)
-    static let musicControlSlots = Key<[MusicControlButton]>(
-        "musicControlSlots",
-        default: MusicControlButton.defaultLayout
-    )
-    static let musicControlSlotLimit = Key<Int>(
-        "musicControlSlotLimit",
-        default: MusicControlButton.defaultLayout.count
-    )
-    
-    // MARK: Battery
-    static let showPowerStatusNotifications = Key<Bool>("showPowerStatusNotifications", default: true)
-    static let showBatteryPercentage = Key<Bool>("showBatteryPercentage", default: true)
-    static let showPowerStatusIcons = Key<Bool>("showPowerStatusIcons", default: true)
-    
-    // MARK: Downloads
-    
-    // MARK: HUD
-    static let hudReplacement = Key<Bool>("hudReplacement", default: false)
-    static let showOpenNotchHUD = Key<Bool>("showOpenNotchHUD", default: true)
-    static let showOpenNotchHUDPercentage = Key<Bool>("showOpenNotchHUDPercentage", default: true)
-    // Option key modifier behaviour for media keys
-    static let optionKeyAction = Key<OptionKeyAction>("optionKeyAction", default: OptionKeyAction.openSettings)
-    
-    // MARK: Shelf
-    static let showShelf = Key<Bool>("showShelf", default: true)
-    static let openShelfByDefault = Key<Bool>("openShelfByDefault", default: true)
-    static let quickShareProvider = Key<String>("quickShareProvider", default: ShareTarget.airDropID)
-    static let copyOnDrag = Key<Bool>("copyOnDrag", default: false)
-    static let autoRemoveShelfItems = Key<Bool>("autoRemoveShelfItems", default: false)
-    static let expandedDragDetection = Key<Bool>("expandedDragDetection", default: true)
-    
+    static let enableGestures = key("enableGestures", true)
+    static let closeGestureEnabled = key("closeGestureEnabled", true)
+    static let gestureSensitivity = key("gestureSensitivity", CGFloat(200.0))
+
+    // MARK: Music
+    static let mediaController = key("mediaController", MediaControllerType.nowPlaying)
+    static let waitInterval = key("waitInterval", Double(3))
+    static let enableLyrics = key("enableLyrics", false)
+    static let musicControlSlots = key("musicControlSlots", MusicControlButton.defaultLayout)
+    static let musicControlSlotLimit = key("musicControlSlotLimit", MusicControlButton.defaultLayout.count)
+
+    // MARK: Battery and levels
+    static let showPowerStatusNotifications = key("showPowerStatusNotifications", true)
+    static let showBatteryPercentage = key("showBatteryPercentage", true)
+    static let showPowerStatusIcons = key("showPowerStatusIcons", true)
+    static let hudReplacement = key("hudReplacement", false)
+    static let showOpenNotchHUD = key("showOpenNotchHUD", true)
+    static let showOpenNotchHUDPercentage = key("showOpenNotchHUDPercentage", true)
+    static let optionKeyAction = key("optionKeyAction", OptionKeyAction.openSettings)
+
+    // MARK: Tray
+    static let showShelf = key("showShelf", true)
+    static let openShelfByDefault = key("openShelfByDefault", true)
+    static let quickShareProvider = key("quickShareProvider", ShareTarget.airDropID)
+    static let copyOnDrag = key("copyOnDrag", false)
+    static let autoRemoveShelfItems = key("autoRemoveShelfItems", false)
+    static let expandedDragDetection = key("expandedDragDetection", true)
+
     // MARK: Calendar
-    static let calendarSelectionState = Key<CalendarSelectionState>("calendarSelectionState", default: .all)
-    static let hideAllDayEvents = Key<Bool>("hideAllDayEvents", default: false)
-    static let showFullEventTitles = Key<Bool>("showFullEventTitles", default: false)
-    static let autoScrollToNextEvent = Key<Bool>("autoScrollToNextEvent", default: true)
-    
-    // MARK: Fullscreen Media Detection
-    static let hideNotchOption = Key<HideNotchOption>("hideNotchOption", default: .nowPlayingOnly)
-    
-    // MARK: Media Controller
-    // MusicManager falls back to Apple Music where macOS refuses the system's Now Playing
-    static let mediaController = Key<MediaControllerType>("mediaController", default: .nowPlaying)
-    
-    // MARK: Advanced Settings
-    static let useCustomAccentColor = Key<Bool>("useCustomAccentColor", default: false)
-    static let customAccentColorData = Key<Data?>("customAccentColorData", default: nil)
-    // Show or hide the title bar
-    static let hideTitleBar = Key<Bool>("hideTitleBar", default: true)
-    
+    static let showCalendar = key("showCalendar", false)
+    static let hideCompletedReminders = key("hideCompletedReminders", true)
+    static let calendarSelectionState = key("calendarSelectionState", CalendarSelectionState.all)
+    static let hideAllDayEvents = key("hideAllDayEvents", false)
+    static let showFullEventTitles = key("showFullEventTitles", false)
+    static let autoScrollToNextEvent = key("autoScrollToNextEvent", true)
 }
