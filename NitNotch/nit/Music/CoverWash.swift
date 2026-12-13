@@ -7,7 +7,13 @@
 //
 
 import AppKit
+import Defaults
 import SwiftUI
+
+extension Defaults.Keys {
+    /// The Tray's open notch is frosted glass instead of solid black.
+    static let trayGlass = Key<Bool>("trayGlass", default: true)
+}
 
 struct CoverWash: View {
     @EnvironmentObject var vm: NotchViewModel
@@ -33,13 +39,23 @@ struct CoverWash: View {
         return min(notchBand + 28 / vm.notchSize.height, 0.45)
     }
 
+    @Default(.trayGlass) private var trayGlass
+
+    /// The Tray in glass: what's behind the notch shows through, softly blurred.
+    private var isGlass: Bool { trayGlass && vm.notchState == .open && coordinator.currentView == .shelf }
+
     /// Full strength on Now Playing; a quieter wash behind the other tabs.
     private var strength: Double { coordinator.currentView == .home ? 1 : 0.5 }
 
     var body: some View {
         let palette = musicManager.coverPalette
         ZStack {
-            Color.black
+            if isGlass {
+                NotchGlass(blackUntil: notchBand, clearFrom: blackUntil)
+                    .transition(.opacity)
+            } else {
+                Color.black
+            }
             if isActive {
                 ZStack {
                     // Over the black base: nothing at all through the tab row (it reads as the
@@ -74,7 +90,44 @@ struct CoverWash: View {
         .animation(NitTheme.openSpring, value: isActive)
         .animation(NitTheme.openSpring, value: palette)
         .animation(NitTheme.openSpring, value: strength)
+        .animation(NitMotion.quick, value: isGlass)
     }
+}
+
+/// Frosted glass for the open notch: the desktop and windows behind it, blurred and darkened
+/// enough to read on. The band level with the camera stays black, so the panel still grows
+/// out of the hardware notch, and fades into the glass below the tabs.
+struct NotchGlass: View {
+    /// Fractions of the height: solid black down to here…
+    let blackUntil: CGFloat
+    /// …fading to nothing by here.
+    let clearFrom: CGFloat
+
+    var body: some View {
+        ZStack {
+            BehindWindowBlur()
+            // Dark enough for white text over a bright wallpaper
+            Color.black.opacity(0.38)
+            LinearGradient(stops: [.init(color: .black, location: 0),
+                                   .init(color: .black, location: blackUntil),
+                                   .init(color: .clear, location: max(clearFrom, blackUntil + 0.01))],
+                           startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+/// The system blur of whatever is behind the window (the notch's window is transparent).
+private struct BehindWindowBlur: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.appearance = NSAppearance(named: .darkAqua)
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 extension MusicManager {

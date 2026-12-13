@@ -41,6 +41,10 @@ struct ShelfSettings: View {
                     }
                 }
                 Defaults.Toggle("Keep what you copy", key: .trayClipboard)
+                Toggle(isOn: Binding(get: { Defaults[.trayGlass] }, set: { Defaults[.trayGlass] = $0 })) {
+                    Text("Glass background")
+                    Text("See your desktop softly through the open Tray.")
+                }
                 Picker("Clear unpinned items", selection: $trayClearAfter) {
                     ForEach(TrayClearAfter.allCases) { Text($0.title).tag($0) }
                 }
