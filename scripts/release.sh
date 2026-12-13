@@ -4,6 +4,10 @@
 # release.env.example). Publishing to GitHub is left to you: it prints the command.
 #
 #   scripts/release.sh 1.0.0 ["Release notes in one line"]
+#
+# Other settings files (a beta): NITNOTCH_ENV_FILE=beta.env scripts/release.sh 0.9.0
+# There, NITNOTCH_APPCAST_FILE says which update feed to add to, and NITNOTCH_SKIP_SITE=1
+# leaves the website alone.
 
 set -euo pipefail
 
@@ -13,12 +17,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$ROOT/dist"
 cd "$ROOT"
 
-# Settings come from release.env locally, or from the environment in CI
-if [ -f release.env ]; then
-  set -a; source release.env; set +a
+# Settings come from release.env (or NITNOTCH_ENV_FILE) locally, or the environment in CI
+ENV_FILE="${NITNOTCH_ENV_FILE:-release.env}"
+if [ -f "$ENV_FILE" ]; then
+  set -a; source "$ENV_FILE"; set +a
 elif [ -z "${CI:-}" ]; then
-  echo "release.env missing: copy release.env.example and fill it in." >&2; exit 1
+  echo "$ENV_FILE missing: copy release.env.example and fill it in." >&2; exit 1
 fi
+APPCAST="${NITNOTCH_APPCAST_FILE:-site/appcast.xml}"
 
 : "${NITNOTCH_GITHUB_REPO:=Nahom101-1/nitnotch}"
 # Minutes since 2025, UTC: always increases, whatever the git history
@@ -102,17 +108,16 @@ else
 fi
 SIGN_UPDATE="$DERIVED/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
 if [ -n "${NITNOTCH_SPARKLE_PUBLIC_KEY:-}" ] && [ -x "$SIGN_UPDATE" ]; then
-  echo "→ Adding $VERSION to site/appcast.xml"
+  echo "→ Adding $VERSION to $APPCAST"
   # CI passes the private key as a file; locally sign_update finds it in the Keychain
   if [ -n "${SPARKLE_KEY_FILE:-}" ]; then
     SIGNATURE="$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_FILE" "$DMG")"
   else
     SIGNATURE="$("$SIGN_UPDATE" "$DMG")"   # sparkle:edSignature="…" length="…"
   fi
-  python3 - "$VERSION" "$BUILD" "$URL" "$SIGNATURE" "$NOTES" <<'PY'
+  python3 - "$VERSION" "$BUILD" "$URL" "$SIGNATURE" "$NOTES" "$APPCAST" <<'PY'
 import sys, html, email.utils
-version, build, url, signature, notes = sys.argv[1:6]
-path = "site/appcast.xml"
+version, build, url, signature, notes, path = sys.argv[1:7]
 feed = open(path).read()
 description = f"\n      <description><![CDATA[<p>{html.escape(notes)}</p>]]></description>" if notes else ""
 item = f"""    <item>
@@ -137,10 +142,12 @@ echo "→ Packing the source"
 git archive --format=zip --prefix="NitNotch-$VERSION/" -o "$DIST/NitNotch-$VERSION-source.zip" HEAD
 
 # Everything the website serves for this release
-mkdir -p site/downloads
-cp "$DMG" "$DIST/NitNotch.dmg" "$DIST/NitNotch-$VERSION-source.zip" site/downloads/
-cp "$DIST/NitNotch-$VERSION-source.zip" site/downloads/NitNotch-source.zip
-sed -i '' -E "s/version: \"[0-9.]+\"/version: \"$VERSION\"/" site/app.js
+if [ -z "${NITNOTCH_SKIP_SITE:-}" ]; then
+  mkdir -p site/downloads
+  cp "$DMG" "$DIST/NitNotch.dmg" "$DIST/NitNotch-$VERSION-source.zip" site/downloads/
+  cp "$DIST/NitNotch-$VERSION-source.zip" site/downloads/NitNotch-source.zip
+  sed -i '' -E "s/version: \"[0-9.]+\"/version: \"$VERSION\"/" site/app.js
+fi
 
 echo
 echo "Built $DMG"

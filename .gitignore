@@ -60,3 +60,6 @@ dist/
 
 # The website and its downloads (DMG, update feed, source) are published by CI
 site/downloads/
+
+# Beta build settings (scripts/release.sh)
+beta.env

@@ -54,7 +54,7 @@ enum FeedbackSender {
         return value.isEmpty ? nil : URL(string: value)
     }()
 
-    static let issuesURL = URL(string: "https://github.com/Nahom101-1/nitnotch/issues/new")!
+    static let issuesURL = URL(string: "https://github.com/Nahom101-1/nitnotch-releases/issues/new")!
 
     static func send(_ payload: FeedbackPayload, to endpoint: URL) async -> Bool {
         var request = URLRequest(url: endpoint)
