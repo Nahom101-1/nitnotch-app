@@ -21,7 +21,7 @@ struct ShelfItemView: View {
     @State private var cachedPreviewImage: NSImage?
     @State private var debouncedDropTarget = false
     @State private var isHovering = false
-    @State private var justCopied = false
+    @State private var notice: String?
 
     private var isSelected: Bool { viewModel.isSelected }
     private var isTearing: Bool { selection.isDragging && isSelected }
@@ -36,7 +36,7 @@ struct ShelfItemView: View {
         ZStack {
             if !shouldHideDuringDrag {
                 TrayCard(item: item, thumbnail: viewModel.thumbnail, isSelected: isSelected || debouncedDropTarget,
-                         isHovering: isHovering, justCopied: justCopied)
+                         isHovering: isHovering, notice: notice)
                     // A dragged card lifts a little
                     .offset(y: isTearing ? -4 : 0)
                     .contentShape(Rectangle())
@@ -106,29 +106,7 @@ struct ShelfItemView: View {
                     ShelfStateViewModel.shared.setPinned(item, !item.pinned)
                 }
                 hoverButton("square.and.arrow.up", "Share") { TrayActions.share(item) }
-                if case .text(let string) = item.kind {
-                    let actions = SmartText.actions(for: string)
-                    if !actions.isEmpty {
-                        Menu {
-                            ForEach(actions) { action in
-                                Button(action.title) {
-                                    TrayActions.copyText(action.result)
-                                    flashCopied()
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "wand.and.stars")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 20, height: 20)
-                                .background(Circle().fill(.black.opacity(0.7)))
-                        }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
-                        .help("More ways to copy this")
-                    }
-                }
+                moreMenu
                 Spacer(minLength: 0)
                 hoverButton("xmark", "Remove") { ShelfStateViewModel.shared.remove(item) }
             }
@@ -151,16 +129,57 @@ struct ShelfItemView: View {
         .accessibilityLabel(label)
     }
 
-    private func copy() {
-        TrayActions.copy(item)
-        flashCopied()
+    /// Smart copies for text, quick actions for images and links, in one wand menu.
+    @ViewBuilder
+    private var moreMenu: some View {
+        let smart: [SmartText.Action] = {
+            if case .text(let string) = item.kind { return SmartText.actions(for: string) }
+            return []
+        }()
+        let quick = TrayQuickAction.available(for: item)
+        if !smart.isEmpty || !quick.isEmpty {
+            Menu {
+                ForEach(smart) { action in
+                    Button(action.title) {
+                        TrayActions.copyText(action.result)
+                        flash("Copied")
+                    }
+                }
+                ForEach(quick) { action in
+                    Button(action.title) {
+                        flash("Working…")
+                        Task { flash(await action.run(on: item)) }
+                    }
+                }
+            } label: {
+                Image(systemName: "wand.and.stars")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(Circle().fill(.black.opacity(0.7)))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("More ways to copy this")
+        }
     }
 
-    private func flashCopied() {
-        justCopied = true
-        Task {
-            try? await Task.sleep(for: .seconds(1.1))
-            justCopied = false
+    private func copy() {
+        TrayActions.copy(item)
+        flash("Copied")
+    }
+
+    @State private var noticeTask: Task<Void, Never>?
+
+    private func flash(_ text: String) {
+        noticeTask?.cancel()
+        notice = text
+        guard text != "Working…" else { return }
+        noticeTask = Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            notice = nil
         }
     }
 

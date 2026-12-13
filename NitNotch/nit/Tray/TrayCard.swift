@@ -14,7 +14,8 @@ struct TrayCard: View {
     let thumbnail: NSImage?
     let isSelected: Bool
     let isHovering: Bool
-    let justCopied: Bool
+    /// A brief word after an action ("Copied", "No text found").
+    let notice: String?
 
     @ObservedObject private var music = MusicManager.shared
 
@@ -34,8 +35,8 @@ struct TrayCard: View {
                                       lineWidth: isSelected ? 2 : 1)
                 }
                 .overlay {
-                    if justCopied {
-                        Text("Copied")
+                    if let notice {
+                        Text(notice)
                             .font(NitTheme.mono(NitTheme.Size.caption, medium: true))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
@@ -66,7 +67,7 @@ struct TrayCard: View {
             }
             .frame(width: Self.side, alignment: .leading)
         }
-        .animation(NitMotion.quick, value: justCopied)
+        .animation(NitMotion.quick, value: notice)
         .animation(NitMotion.quick, value: isSelected)
     }
 
