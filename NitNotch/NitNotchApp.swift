@@ -122,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func observe() {
         let center = NotificationCenter.default
-        func on(_ name: Notification.Name, _ center: NotificationCenter = center, _ act: @escaping @MainActor () -> Void) {
+        func on(_ name: Notification.Name, _ center: NotificationCenter = center, _ act: @escaping @Sendable @MainActor () -> Void) {
             tokens.append((center, center.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated(act)
             }))

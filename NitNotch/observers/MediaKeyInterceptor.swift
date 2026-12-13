@@ -96,8 +96,8 @@ final class MediaKeyInterceptor {
                 }
             }
         accessWatch = NotificationCenter.default.addObserver(forName: .accessibilityAuthorizationChanged, object: nil,
-                                                             queue: .main) { [weak self] _ in
-            Task { await self?.start() }
+                                                             queue: .main) { _ in
+            Task { await MediaKeyInterceptor.shared.start() }
         }
         // At launch: on only if access is still there
         Task {

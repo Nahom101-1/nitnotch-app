@@ -72,10 +72,10 @@ struct NotchGlass: View {
     var solidUntil: CGFloat?
 
     var body: some View {
-        ZStack {
-            GlassBackdrop(clear: look.clearGlass, tint: tint.map(NSColor.init))
-            LinearGradient(stops: Self.fade(look, solidUntil: solidUntil), startPoint: .top, endPoint: .bottom)
-        }
+        // The fade lives in the same AppKit view, above the glass: AppKit views draw over
+        // their SwiftUI siblings, so a SwiftUI gradient here would end up behind the glass
+        GlassBackdrop(clear: look.clearGlass, tint: tint.map(NSColor.init),
+                      fade: Self.fade(look, solidUntil: solidUntil))
     }
 
     /// The darkening from top to bottom: 1 (black) through `solidUntil`, then a curve down to
@@ -112,29 +112,57 @@ struct GlassRim<S: Shape>: View {
     }
 }
 
-/// Liquid Glass on macOS 26 (it refracts and blurs what's behind the window); the frosted
-/// system blur before that.
+/// Liquid Glass on macOS 26 (it refracts and blurs what's behind the window), the frosted
+/// system blur before that, with the black fade as a gradient layer on top.
 private struct GlassBackdrop: NSViewRepresentable {
     let clear: Bool
     let tint: NSColor?
+    let fade: [Gradient.Stop]
 
-    func makeNSView(context: Context) -> NSView {
-        if #available(macOS 26.0, *) {
-            return NSGlassEffectView()
+    final class Container: NSView {
+        let glass: NSView
+        let shade = CAGradientLayer()
+
+        init() {
+            if #available(macOS 26.0, *) {
+                glass = NSGlassEffectView()
+            } else {
+                let blur = NSVisualEffectView()
+                blur.material = .hudWindow
+                blur.blendingMode = .behindWindow
+                blur.state = .active
+                blur.appearance = NSAppearance(named: .darkAqua)
+                glass = blur
+            }
+            super.init(frame: .zero)
+            wantsLayer = true
+            glass.autoresizingMask = [.width, .height]
+            addSubview(glass)
+            let top = NSView()
+            top.wantsLayer = true
+            top.layer = shade
+            top.autoresizingMask = [.width, .height]
+            addSubview(top)
+            // AppKit's y runs upwards; the fade's locations run from the top
+            shade.startPoint = CGPoint(x: 0.5, y: 1)
+            shade.endPoint = CGPoint(x: 0.5, y: 0)
         }
-        let blur = NSVisualEffectView()
-        blur.material = .hudWindow
-        blur.blendingMode = .behindWindow
-        blur.state = .active
-        blur.appearance = NSAppearance(named: .darkAqua)
-        return blur
+
+        required init?(coder: NSCoder) { nil }
     }
 
-    func updateNSView(_ view: NSView, context: Context) {
-        if #available(macOS 26.0, *), let glass = view as? NSGlassEffectView {
+    func makeNSView(context: Context) -> Container { Container() }
+
+    func updateNSView(_ view: Container, context: Context) {
+        if #available(macOS 26.0, *), let glass = view.glass as? NSGlassEffectView {
             glass.style = clear ? .clear : .regular
             glass.cornerRadius = 0
             glass.tintColor = tint?.withAlphaComponent(0.2)
         }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        view.shade.colors = fade.map { NSColor($0.color).cgColor }
+        view.shade.locations = fade.map { NSNumber(value: Double($0.location)) }
+        CATransaction.commit()
     }
 }
