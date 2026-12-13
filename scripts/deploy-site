@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Publishes the website: site/ goes to the gh-pages branch of the public releases repo,
+# served by GitHub Pages at https://nitnotch.nahom.no.
+#
+#   scripts/deploy-site
+#
+# DNS: at Domeneshop, nahom.no has a CNAME record nitnotch → nahom101-1.github.io.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO="https://github.com/Nahom101-1/nitnotch-releases.git"
+DOMAIN="nitnotch.nahom.no"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+git clone -q --depth 1 --branch gh-pages "$REPO" "$WORK" 2>/dev/null || {
+  git clone -q --depth 1 "$REPO" "$WORK"
+  git -C "$WORK" checkout -q --orphan gh-pages
+}
+# Replace everything with the current site
+git -C "$WORK" rm -rqf --ignore-unmatch . >/dev/null
+rsync -a --exclude downloads --exclude .DS_Store "$ROOT/site/" "$WORK/"
+echo "$DOMAIN" > "$WORK/CNAME"
+touch "$WORK/.nojekyll"   # serve files as they are
+
+git -C "$WORK" add -A
+if git -C "$WORK" diff --cached --quiet; then
+  echo "The site is already up to date."
+else
+  git -C "$WORK" commit -qm "Site from $(git -C "$ROOT" rev-parse --short HEAD)"
+  git -C "$WORK" push -q origin gh-pages
+  echo "Published to https://$DOMAIN (GitHub Pages takes a minute)."
+fi

@@ -2,7 +2,7 @@
 
 A release is one command and one push. GitHub Actions does the rest: builds the app, signs it,
 notarises it (with a Developer ID), makes the DMG, signs the update, creates the
-GitHub release and publishes the website (a Cloudflare Worker serving `site/`).
+GitHub release; `scripts/deploy-site` then publishes the website.
 
 ## Every release
 
@@ -25,18 +25,17 @@ Set these once. Values marked *variable* go in GitHub → Settings → Secrets a
 → **Variables**; *secret* goes under **Secrets**. With the GitHub CLI, from the repo folder:
 `gh variable set NAME --body "value"` and `gh secret set NAME < file`.
 
-### 1. Website (Cloudflare Worker, free)
+### 1. Website (GitHub Pages, free)
 
-The site is `site/`, served as static assets by the Worker in `wrangler.jsonc`, live at
-`https://nitnotch.nahomberhane101.workers.dev` (add your own domain later). Its download buttons
-link to the newest release in `Nahom101-1/nitnotch-releases`, so a release needs no upload here.
+The site is `site/`, published by `scripts/deploy-site` to the `gh-pages` branch of the public
+releases repo and served by GitHub Pages at **https://nitnotch.nahom.no**. DNS: at Domeneshop,
+nahom.no has a CNAME record `nitnotch` → `nahom101-1.github.io`. Its download buttons link to the
+newest release, so a release only needs `scripts/deploy-site` to show the new version number.
 
-- By hand: `npx wrangler deploy` (after `npx wrangler login` once).
-- From CI: create an API token (My Profile → API Tokens → "Edit Cloudflare Workers") and set the
-  *secrets* `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; the Website workflow then deploys
-  on every change to `site/`.
-- *variable* `NITNOTCH_SITE_URL`: the site's address. Paid builds check `<site>/appcast.xml` for
-  updates, so pick the final domain before the first paid release.
+Visitor counts: Cloudflare → Web Analytics → nitnotch.nahom.no (the beacon is in the pages).
+
+Updates don't depend on the site: every build, beta or paid, reads its update feed from
+`appcast.xml` in the releases repo.
 
 ### 2. Automatic updates (Sparkle)
 
