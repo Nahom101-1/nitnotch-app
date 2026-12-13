@@ -134,220 +134,181 @@ struct EmptyEventsView: View {
     }
 }
 
+/// The day's events and reminders, scrolled to what's next, with a line at the time it is now.
 struct EventListView: View {
-    @Environment(\.openURL) private var openURL
-    @ObservedObject private var calendarManager = CalendarManager.shared
-    @ObservedObject private var music = MusicManager.shared
     let events: [EventModel]
-    @Default(.autoScrollToNextEvent) private var autoScrollToNextEvent
-    @Default(.showFullEventTitles) private var showFullEventTitles
 
+    @ObservedObject private var music = MusicManager.shared
+    @Default(.autoScrollToNextEvent) private var autoScroll
 
+    /// The events the settings allow (completed reminders and all-day events can be hidden).
     static func filteredEvents(events: [EventModel]) -> [EventModel] {
         events.filter { event in
-            if event.type.isReminder {
-                if case .reminder(let completed) = event.type {
-                    return !completed || !Defaults[.hideCompletedReminders]
-                }
-            }
-            // Filter out all-day events if setting is enabled
-            if event.isAllDay && Defaults[.hideAllDayEvents] {
-                return false
-            }
-            return true
+            if case .reminder(let done) = event.type, done, Defaults[.hideCompletedReminders] { return false }
+            return !(event.isAllDay && Defaults[.hideAllDayEvents])
         }
     }
 
-    private var filteredEvents: [EventModel] {
-        Self.filteredEvents(events: events)
-    }
-
-    private func scrollToRelevantEvent(proxy: ScrollViewProxy) {
-        let now = Date()
-        // Determine a single target using preferred search order:
-        // 1) first non-all-day upcoming/in-progress event
-        // 2) first all-day event
-        // 3) last event (fallback)
-        let nonAllDayUpcoming = filteredEvents.first(where: { !$0.isAllDay && $0.end > now })
-        let firstAllDay = filteredEvents.first(where: { $0.isAllDay })
-        let lastEvent = filteredEvents.last
-        guard let target = nonAllDayUpcoming ?? firstAllDay ?? lastEvent else { return }
-
-        Task { @MainActor in
-            withTransaction(Transaction(animation: nil)) {
-                proxy.scrollTo(target.id, anchor: .top)
-            }
-        }
+    /// Where the "now" line goes: before the first timed event today that hasn't ended.
+    nonisolated static func nowIndex(in events: [EventModel], at now: Date) -> Int? {
+        guard let first = events.first, Calendar.current.isDate(first.start, inSameDayAs: now) else { return nil }
+        let timed = events.indices.filter { !events[$0].isAllDay }
+        guard timed.contains(where: { events[$0].end <= now }) else { return nil }
+        return timed.first { events[$0].end > now } ?? events.endIndex
     }
 
     var body: some View {
+        let shown = Self.filteredEvents(events: events)
         ScrollViewReader { proxy in
-            List {
-                ForEach(filteredEvents) { event in
-                    Button(action: {
-                        if let url = event.calendarAppURL() {
-                            openURL(url)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    TimelineView(.everyMinute) { context in
+                        let now = Self.nowIndex(in: shown, at: context.date)
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, event in
+                            if index == now { NowLine(ink: music.ink).id("now") }
+                            EventRow(event: event, ink: music.ink, now: context.date)
+                                .id(event.id)
                         }
-                    }) {
-                        eventRow(event)
+                        if now == shown.endIndex { NowLine(ink: music.ink).id("now") }
                     }
-                    .id(event.id)
-                    .padding(.leading, -5)
-                    .buttonStyle(PlainButtonStyle())
-                    .listRowSeparator(.automatic)
-                    .listRowSeparatorTint(music.ink.surface)
-                    .listRowBackground(Color.clear)
                 }
             }
-            .listStyle(.plain)
             .scrollIndicators(.never)
-            .scrollContentBackground(.hidden)
-            .background(Color.clear)
-            .onAppear {
-                scrollToRelevantEvent(proxy: proxy)
-            }
-            .onChange(of: filteredEvents) { _, _ in
-                scrollToRelevantEvent(proxy: proxy)
-            }
+            .onAppear { scroll(proxy, shown) }
+            .onChange(of: shown) { _, new in scroll(proxy, new) }
         }
-        Spacer(minLength: 0)
     }
 
-    private func eventRow(_ event: EventModel) -> some View {
-        let ink = music.ink
-        if event.type.isReminder {
-            let isCompleted: Bool
-            if case .reminder(let completed) = event.type {
-                isCompleted = completed
-            } else {
-                isCompleted = false
-            }
-            return AnyView(
-                HStack(spacing: 8) {
-                    ReminderToggle(
-                        isOn: Binding(
-                            get: { isCompleted },
-                            set: { newValue in
-                                Task {
-                                    await calendarManager.setReminderCompleted(
-                                        reminderID: event.id, completed: newValue
-                                    )
-                                }
-                            }
-                        ),
-                        color: Color(event.calendar.color)
-                    )
-                    .opacity(1.0)  // Ensure the toggle is always fully opaque
-                    HStack {
-                        Text(event.title)
-                            .font(.system(size: NitTheme.Size.body))
-                            .foregroundStyle(ink.primaryText)
-                            .lineLimit(showFullEventTitles ? nil : 1)
-                        Spacer(minLength: 0)
-                        Group {
-                            if event.isAllDay {
-                                Text("All day")
-                            } else {
-                                Text(event.start, style: .time)
-                            }
-                        }
-                        .font(NitTheme.mono(NitTheme.Size.caption))
-                        .foregroundStyle(ink.secondaryText)
-                        .lineLimit(1)
-                    }
-                    .opacity(
-                        isCompleted
-                            ? 0.4
-                            : event.start < Date.now && Calendar.current.isDateInToday(event.start)
-                                ? 0.6 : 1.0
-                    )
-                }
-                .padding(.vertical, 4)
-            )
-        } else {
-            return AnyView(
-                HStack(alignment: .top, spacing: NitTheme.Space.s) {
-                    Capsule()
-                        .fill(Color(event.calendar.color))
-                        .frame(width: 3)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(event.title)
-                            .font(.system(size: NitTheme.Size.body, weight: .medium))
-                            .foregroundStyle(ink.primaryText)
-                            .lineLimit(showFullEventTitles ? nil : 2)
-
-                        if let location = event.location, !location.isEmpty {
-                            Text(location)
-                                .font(NitTheme.mono(NitTheme.Size.caption))
-                                .foregroundStyle(ink.secondaryText)
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if let meeting = MeetingLink.find(in: event), event.eventStatus != .ended {
-                        Button {
-                            NSWorkspace.shared.open(meeting.url)
-                        } label: {
-                            Label("Join", systemImage: "video.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(Capsule().fill(ink.accent.opacity(0.2)))
-                                .foregroundStyle(ink.accent)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Join on \(meeting.service)")
-                    }
-                    VStack(alignment: .trailing, spacing: 2) {
-                        if event.isAllDay {
-                            Text("All day")
-                                .foregroundStyle(ink.primaryText)
-                                .lineLimit(1)
-                        } else {
-                            Text(event.start, style: .time)
-                                .foregroundStyle(ink.primaryText)
-                            Text(event.end, style: .time)
-                                .foregroundStyle(ink.secondaryText)
-                        }
-                    }
-                    .font(NitTheme.mono(NitTheme.Size.caption))
-                    .frame(minWidth: 44, alignment: .trailing)
-                }
-                .opacity(
-                    event.eventStatus == .ended && Calendar.current.isDateInToday(event.start)
-                        ? 0.6 : 1.0)
-            )
-        }
+    /// To the next timed event, else the first all-day one.
+    private func scroll(_ proxy: ScrollViewProxy, _ shown: [EventModel]) {
+        guard autoScroll else { return }
+        let now = Date()
+        guard let target = shown.first(where: { !$0.isAllDay && $0.end > now }) ?? shown.first(where: \.isAllDay) else { return }
+        withTransaction(Transaction(animation: nil)) { proxy.scrollTo(target.id, anchor: .top) }
     }
 }
 
-struct ReminderToggle: View {
-    @Binding var isOn: Bool
-    var color: Color
+/// A thin line marking the present among the day's events.
+private struct NowLine: View {
+    let ink: CoverPalette
 
     var body: some View {
-        Button(action: {
-            isOn.toggle()
-        }) {
-            ZStack {
-                // Outer ring
-                Circle()
-                    .strokeBorder(color, lineWidth: 2)
-                    .frame(width: 14, height: 14)
-                // Inner fill
-                if isOn {
-                    Circle()
-                        .fill(color)
-                        .frame(width: 8, height: 8)
+        HStack(spacing: 6) {
+            Circle().fill(ink.accent).frame(width: 6, height: 6)
+            Rectangle().fill(ink.accent.opacity(0.6)).frame(height: 1)
+        }
+        .padding(.vertical, 4)
+        .accessibilityLabel("Now")
+    }
+}
+
+private struct EventRow: View {
+    let event: EventModel
+    let ink: CoverPalette
+    let now: Date
+
+    @Environment(\.openURL) private var openURL
+    @Default(.showFullEventTitles) private var fullTitles
+
+    private var isPast: Bool { event.eventStatus(at: now) == .ended && Calendar.current.isDateInToday(event.start) }
+
+    var body: some View {
+        Button {
+            if let url = event.calendarAppURL() { openURL(url) }
+        } label: {
+            if case .reminder(let done) = event.type { reminder(done: done) } else { meeting }
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, 5)
+        .overlay(alignment: .bottom) { Rectangle().fill(ink.surface).frame(height: 0.5) }
+    }
+
+    private var meeting: some View {
+        HStack(alignment: .top, spacing: NitTheme.Space.s) {
+            Capsule().fill(Color(event.calendar.color)).frame(width: 3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(event.title)
+                    .font(.system(size: NitTheme.Size.body, weight: .medium))
+                    .foregroundStyle(ink.primaryText)
+                    .lineLimit(fullTitles ? nil : 2)
+                if let location = event.location, !location.isEmpty {
+                    Text(location)
+                        .font(NitTheme.mono(NitTheme.Size.caption))
+                        .foregroundStyle(ink.secondaryText)
+                        .lineLimit(1)
                 }
-                Circle()
-                    .fill(Color.black.opacity(0.001))
-                    .frame(width: 14, height: 14)
+            }
+            Spacer(minLength: 0)
+            if let call = MeetingLink.find(in: event), event.eventStatus(at: now) != .ended {
+                Button {
+                    NSWorkspace.shared.open(call.url)
+                } label: {
+                    Label("Join", systemImage: "video.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(ink.accent.opacity(0.2)))
+                        .foregroundStyle(ink.accent)
+                }
+                .buttonStyle(.plain)
+                .help("Join on \(call.service)")
+            }
+            times
+        }
+        .opacity(isPast ? 0.6 : 1)
+    }
+
+    private func reminder(done: Bool) -> some View {
+        HStack(spacing: 8) {
+            ReminderToggle(isOn: done, color: Color(event.calendar.color)) {
+                Task { await CalendarManager.shared.setReminderCompleted(reminderID: event.id, completed: !done) }
+            }
+            Text(event.title)
+                .font(.system(size: NitTheme.Size.body))
+                .foregroundStyle(ink.primaryText)
+                .strikethrough(done, color: ink.secondaryText)
+                .lineLimit(fullTitles ? nil : 1)
+            Spacer(minLength: 0)
+            Group {
+                if event.isAllDay { Text("All day") } else { Text(event.start, style: .time) }
+            }
+            .font(NitTheme.mono(NitTheme.Size.caption))
+            .foregroundStyle(ink.secondaryText)
+        }
+        .opacity(done ? 0.4 : isPast ? 0.6 : 1)
+    }
+
+    private var times: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            if event.isAllDay {
+                Text("All day").foregroundStyle(ink.primaryText)
+            } else {
+                Text(event.start, style: .time).foregroundStyle(ink.primaryText)
+                Text(event.end, style: .time).foregroundStyle(ink.secondaryText)
             }
         }
-        .buttonStyle(PlainButtonStyle())
-        .padding(0)
-        .accessibilityLabel(isOn ? "Mark as incomplete" : "Mark as complete")
+        .font(NitTheme.mono(NitTheme.Size.caption))
+        .lineLimit(1)
+        .frame(minWidth: 44, alignment: .trailing)
+    }
+}
+
+/// A round check for a reminder, in its list's colour.
+struct ReminderToggle: View {
+    let isOn: Bool
+    let color: Color
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            ZStack {
+                Circle().strokeBorder(color, lineWidth: 2)
+                if isOn { Circle().fill(color).padding(3) }
+            }
+            .frame(width: 14, height: 14)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isOn ? "Mark as not done" : "Mark as done")
     }
 }
 
