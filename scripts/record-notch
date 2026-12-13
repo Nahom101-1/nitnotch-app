@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Films just the area around the notch, for the website: nothing else on screen is captured.
+#
+#   scripts/record-notch 8 hero      # 8 seconds → site/media/hero.mp4
+#
+# Tip: a plain dark wallpaper and an empty menu bar look best. Play a song, start the
+# script, then hover the notch, open it, move away.
+
+set -euo pipefail
+SECONDS_TO_RECORD="${1:-8}"
+NAME="${2:-notch}"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+mkdir -p site/media
+
+# The notch region on the main display: 760×300 points centred at the top
+read -r WIDTH < <(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.mainScreen.frame.size.width')
+X=$(( ${WIDTH%.*} / 2 - 380 ))
+RAW="$(mktemp -d)/raw.mov"
+
+echo "Recording ${SECONDS_TO_RECORD}s of the notch area in 3…"; sleep 1; echo "2…"; sleep 1; echo "1…"; sleep 1
+screencapture -x -v -V "$SECONDS_TO_RECORD" -R "$X,0,760,300" "$RAW"
+
+# H.264 MP4 that every browser plays
+avconvert --source "$RAW" --preset Preset1920x1080 --output "site/media/$NAME.mp4" --replace >/dev/null
+rm -f "$RAW"
+echo "Saved site/media/$NAME.mp4"
