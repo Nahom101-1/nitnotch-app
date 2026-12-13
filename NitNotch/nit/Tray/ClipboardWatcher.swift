@@ -31,6 +31,9 @@ final class ClipboardWatcher {
     private var lastChange = NSPasteboard.general.changeCount
     private var ownChange: Int?
     private var task: Task<Void, Never>?
+    private var mouseMonitor: Any?
+    /// When the last text selection by mouse ended (a drag, or a double or triple click).
+    private var lastSelection: Date?
     private var cancellables = Set<AnyCancellable>()
 
     private init() {}
@@ -61,10 +64,26 @@ final class ClipboardWatcher {
         return Self.privateTypes.isDisjoint(with: types)
     }
 
+    /// Whether a clipboard change is a terminal's copy-on-select rather than a real copy: it came
+    /// right after selecting with the mouse, and no key (⌘C) was pressed since.
+    nonisolated static func isSelectionCopy(sinceSelection: TimeInterval?, sinceKeyDown: TimeInterval) -> Bool {
+        guard let sinceSelection, sinceSelection < 1.5 else { return false }
+        return sinceKeyDown > sinceSelection
+    }
+
     private func setRunning(_ on: Bool) {
         task?.cancel()
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+        mouseMonitor = nil
         Self.log.notice("Clipboard history \(on ? "on" : "off", privacy: .public)")
         guard on else { return }
+        // Mouse-ups only (one event per click, no permission needed): a click that ends a drag
+        // or a double/triple click is a selection, which some terminals copy by themselves
+        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
+            let dragged = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDragged) < 0.3
+            let selecting = dragged || event.clickCount >= 2
+            MainActor.assumeIsolated { self?.lastSelection = selecting ? Date() : nil }
+        }
         // Only what's copied from now on
         lastChange = NSPasteboard.general.changeCount
         task = Task { [weak self] in
@@ -81,6 +100,12 @@ final class ClipboardWatcher {
         guard change != lastChange else { return }
         lastChange = change
         guard change != ownChange else { return }
+        let sinceKeyDown = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+        guard !Self.isSelectionCopy(sinceSelection: lastSelection.map { Date().timeIntervalSince($0) },
+                                    sinceKeyDown: sinceKeyDown) else {
+            Self.log.debug("Copy skipped: made by selecting text")
+            return
+        }
         let types = (pasteboard.types ?? []).map(\.rawValue)
         guard Self.shouldKeep(types: types, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
                               excluded: Defaults[.trayExcludedApps]) else {

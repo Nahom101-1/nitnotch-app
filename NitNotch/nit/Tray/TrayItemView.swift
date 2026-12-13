@@ -74,69 +74,73 @@ struct TrayItemView: View {
 
     // MARK: - Hover buttons
 
+    /// Two small controls in the corners, so the preview stays readable: remove, and one
+    /// menu with everything else (the same as right-clicking).
     private var hoverButtons: some View {
         VStack {
-            HStack(spacing: 4) {
-                hoverButton(item.pinned ? "pin.slash.fill" : "pin.fill", item.pinned ? "Unpin" : "Pin") {
-                    ShelfStateViewModel.shared.setPinned(item, !item.pinned)
-                }
-                hoverButton("square.and.arrow.up", "Share") { TrayActions.share([item]) }
-                moreMenu
-                Spacer(minLength: 0)
-                hoverButton("xmark", "Remove") { ShelfStateViewModel.shared.remove(item) }
+            HStack {
+                Spacer()
+                cornerButton("xmark", "Remove") { ShelfStateViewModel.shared.remove(item) }
             }
-            .padding(5)
             Spacer()
+            HStack {
+                Spacer()
+                moreMenu
+            }
         }
+        .padding(5)
+        .frame(width: TrayCard.side, height: TrayCard.side)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    private func hoverButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 20, height: 20)
-                .background(Circle().fill(.black.opacity(0.7)))
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .help(label)
-        .accessibilityLabel(label)
+    private func cornerButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { cornerIcon(symbol) }
+            .buttonStyle(PressScaleButtonStyle())
+            .help(label)
+            .accessibilityLabel(label)
     }
 
-    /// Smart copies for text, quick actions for images and links, in one wand menu.
-    @ViewBuilder
+    private func cornerIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 8, weight: .bold))
+            .foregroundStyle(.white.opacity(0.9))
+            .frame(width: 18, height: 18)
+            .background(Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark))
+            .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+    }
+
+    /// Pin, share, smart copies for text and quick actions for images and links.
     private var moreMenu: some View {
         let smart: [SmartText.Action] = {
             if case .text(let string) = item.kind { return SmartText.actions(for: string) }
             return []
         }()
         let quick = TrayQuickAction.available(for: item)
-        if !smart.isEmpty || !quick.isEmpty {
-            Menu {
-                ForEach(smart) { action in
-                    Button(action.title) {
-                        TrayActions.copyText(action.result)
-                        flash("Copied")
-                    }
+        return Menu {
+            Button(item.pinned ? "Unpin" : "Pin") { ShelfStateViewModel.shared.setPinned(item, !item.pinned) }
+            Button("Share…") { TrayActions.share([item]) }
+            if !smart.isEmpty || !quick.isEmpty { Divider() }
+            ForEach(smart) { action in
+                Button(action.title) {
+                    TrayActions.copyText(action.result)
+                    flash("Copied")
                 }
-                ForEach(quick) { action in
-                    Button(action.title) {
-                        flash("Working…")
-                        Task { flash(await action.run(on: item)) }
-                    }
-                }
-            } label: {
-                Image(systemName: "wand.and.stars")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 20, height: 20)
-                    .background(Circle().fill(.black.opacity(0.7)))
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("More ways to copy this")
+            ForEach(quick) { action in
+                Button(action.title) {
+                    flash("Working…")
+                    Task { flash(await action.run(on: item)) }
+                }
+            }
+        } label: {
+            cornerIcon("ellipsis")
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More")
+        .accessibilityLabel("More")
     }
 }
 
@@ -155,6 +159,7 @@ private struct TrayItemSource: NSViewRepresentable {
         view.thumbnail = thumbnail
         view.onClick = onClick
         view.onCopy = onCopy
+        TrayActions.anchors.setObject(view, forKey: item.id.uuidString as NSString)
     }
 
     final class SourceView: NSView, NSDraggingSource {

@@ -56,17 +56,35 @@ enum TrayActions {
         Metrics.shared.count(.clipsRecopied)
     }
 
-    /// Opens the share menu for the items at the pointer.
+    /// Each card's view, so the share menu can hang from the card that was shared.
+    static let anchors = NSMapTable<NSString, NSView>.strongToWeakObjects()
+
+    /// Opens the share menu under the first item's card (or at the pointer if it isn't showing).
+    /// Text and links carry a title and preview, so the menu doesn't show a blank text icon.
     static func share(_ items: [ShelfItem]) {
         let payload: [Any] = items.compactMap { item in
             switch item.kind {
-            case .text(let string): return string
-            case .link(let url): return url
-            case .file: return ShelfStateViewModel.shared.resolveAndUpdateBookmark(for: item)
+            case .text(let string):
+                return NSPreviewRepresentingActivityItem(item: string, title: shareTitle(string),
+                                                         image: nil, icon: NSImage(systemSymbolName: "text.quote", accessibilityDescription: nil))
+            case .link(let url):
+                return NSPreviewRepresentingActivityItem(item: url, title: url.host() ?? url.absoluteString,
+                                                         image: nil, icon: NSImage(systemSymbolName: "link", accessibilityDescription: nil))
+            case .file:
+                return ShelfStateViewModel.shared.resolveAndUpdateBookmark(for: item)
             }
         }
         guard !payload.isEmpty else { return }
+        let anchor = items.first.flatMap { anchors.object(forKey: $0.id.uuidString as NSString) }
         let provider = QuickShareProvider(id: "System Share Menu", imageData: nil, supportsRawText: true)
-        Task { await QuickShareService.shared.shareFilesOrText(payload, using: provider, from: nil) }
+        Task { await QuickShareService.shared.shareFilesOrText(payload, using: provider, from: anchor) }
+    }
+
+    /// The first line of a text, short enough for the share menu's header.
+    nonisolated static func shareTitle(_ text: String) -> String {
+        let line = text.split(whereSeparator: \.isNewline).first.map(String.init)?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        guard !line.isEmpty else { return "Text" }
+        return line.count > 60 ? String(line.prefix(59)) + "…" : line
     }
 }

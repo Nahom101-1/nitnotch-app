@@ -117,6 +117,8 @@ class QuickShareService: ObservableObject {
     @MainActor
     func shareFilesOrText(_ items: [Any], using provider: QuickShareProvider, from view: NSView?) async {
         let fileURLs = items.compactMap { $0 as? URL }.filter { $0.isFileURL }
+        // Services can't take preview wrappers; they get the plain items
+        let plain: [Any] = items.map { ($0 as? NSPreviewRepresentingActivityItem)?.item ?? $0 }
         // Stop any previous sharing access
         stopSharingAccessingURLs()
         // Start security-scoped access for all file URLs
@@ -131,11 +133,11 @@ class QuickShareService: ObservableObject {
         }
         lifecycleDelegate = delegate
 
-        if let svc = cachedServices[provider.id], svc.canPerform(withItems: items) {
+        if let svc = cachedServices[provider.id], svc.canPerform(withItems: plain) {
             // For direct service path, explicitly mark service interaction start
             delegate.markServiceBegan()
             svc.delegate = delegate
-            svc.perform(withItems: items)
+            svc.perform(withItems: plain)
         } else {
             let picker = NSSharingServicePicker(items: items)
             picker.delegate = delegate
