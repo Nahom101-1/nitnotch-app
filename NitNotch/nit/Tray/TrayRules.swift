@@ -113,6 +113,12 @@ enum TrayRules {
             .map(\.id))
     }
 
+    /// When the next item expires, if any will: the expiry timer sleeps until then.
+    static func nextExpiry(_ items: [ShelfItem], after: TimeInterval?) -> Date? {
+        guard let after else { return nil }
+        return items.filter { !$0.pinned && $0.source != .dropped }.map { $0.addedAt.addingTimeInterval(after) }.min()
+    }
+
     /// The oldest unpinned screenshots and copies beyond the cap.
     static func overCap(_ items: [ShelfItem], cap: Int = cap) -> Set<UUID> {
         var drop: Set<UUID> = []

@@ -75,3 +75,20 @@ final class TraySavingTests: XCTestCase {
         XCTAssertEqual(store.load().map(\.kind), [.link(url: URL(string: "https://a.b")!)])
     }
 }
+
+
+@MainActor
+final class TrayExpiryTests: XCTestCase {
+    func testNextExpiryIsTheOldestUnpinnedHeldItem() {
+        let now = Date()
+        let items = [
+            ShelfItem(kind: .text(string: "pinned"), source: .copied, addedAt: now.addingTimeInterval(-500), pinned: true),
+            ShelfItem(kind: .text(string: "dropped"), source: .dropped, addedAt: now.addingTimeInterval(-900)),
+            ShelfItem(kind: .text(string: "old copy"), source: .copied, addedAt: now.addingTimeInterval(-300)),
+            ShelfItem(kind: .text(string: "new copy"), source: .copied, addedAt: now.addingTimeInterval(-100)),
+        ]
+        XCTAssertEqual(TrayRules.nextExpiry(items, after: 3600), now.addingTimeInterval(3300))
+        XCTAssertNil(TrayRules.nextExpiry(items, after: nil), "never clearing means no timer")
+        XCTAssertNil(TrayRules.nextExpiry([items[0], items[1]], after: 3600), "nothing that expires")
+    }
+}

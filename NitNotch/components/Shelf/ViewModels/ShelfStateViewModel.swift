@@ -2,11 +2,12 @@
 //  ShelfStateViewModel.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-10-09.
+//  The Tray's items: adding (dropped, held, copied), removing, pinning, expiring, and
+//  saving every change. The rules themselves (order, caps, expiry) live in TrayRules.
+//
 
 import AppKit
 import Defaults
-import Foundation
 
 @MainActor
 final class ShelfStateViewModel: ObservableObject {
@@ -14,21 +15,21 @@ final class ShelfStateViewModel: ObservableObject {
 
     @Published private(set) var items: [ShelfItem] = [] {
         didSet {
-            ShelfPersistenceService.shared.save(TrayRules.persisted(items, rememberCopies: Defaults[.trayRememberCopies]))
+            saveNow()
+            scheduleExpiry()
         }
     }
 
-    @Published var isLoading: Bool = false
-
     var isEmpty: Bool { items.isEmpty }
 
-    // Queue for deferred bookmark updates to avoid publishing during view updates
-    private var pendingBookmarkUpdates: [ShelfItem.ID: Data] = [:]
-    private var updateTask: Task<Void, Never>?
+    /// Where each file item's bookmark points, so redraws don't go to the file system.
+    private var resolved: [UUID: (bookmark: Data, url: URL)] = [:]
+    private var expiryTask: Task<Void, Never>?
+    private var clearAfterWatch: Any?
 
     private init() {
         items = ShelfPersistenceService.shared.load()
-        // Files from copies that weren't kept, or items removed while NitNotch was quitting
+        // Files from copies that weren't kept, or from items removed while NitNotch quit
         let keep = Set(items.compactMap { item -> String? in
             guard item.isTemporary, case .file(let bookmark) = item.kind else { return nil }
             return Bookmark(data: bookmark).resolveURL()?.standardizedFileURL.path
@@ -36,166 +37,146 @@ final class ShelfStateViewModel: ObservableObject {
         Task.detached(priority: .background) { TemporaryFileStorageService.shared.sweep(keeping: keep) }
     }
 
+    // MARK: - Adding
 
+    /// Dropped on the notch: read, then added once each.
+    func load(_ providers: [NSItemProvider]) {
+        guard !providers.isEmpty else { return }
+        Metrics.shared.count(.shelfDrops)
+        Task { add(await TrayDrops.items(from: providers)) }
+    }
+
+    /// Adds what isn't already there, keeping the existing order.
     func add(_ newItems: [ShelfItem]) {
-        guard !newItems.isEmpty else { return }
-        var merged = items
-        // Deduplicate by identityKey while preserving order (existing first)
-        var seen: Set<String> = Set(merged.map { $0.identityKey })
-        for it in newItems {
-            let key = it.identityKey
-            if !seen.contains(key) {
-                merged.append(it)
-                seen.insert(key)
-            }
-        }
-        items = merged
+        var seen = Set(items.map(\.identityKey))
+        let fresh = newItems.filter { seen.insert($0.identityKey).inserted }
+        if !fresh.isEmpty { items += fresh }
     }
 
-    func remove(_ item: ShelfItem) {
-        item.cleanupStoredData()
-        items.removeAll { $0.id == item.id }
-    }
-
-    /// Empties the shelf in one change (one save, not one per item).
-    func removeAll() {
-        items.forEach { $0.cleanupStoredData() }
-        items = []
-    }
-
-    // MARK: - Tray
-
-    /// Clipboard history switched off: drop the unpinned copies it kept.
-    func forgetCopies() {
-        items.filter { $0.source == .copied && !$0.pinned }.forEach { $0.cleanupStoredData() }
-        items.removeAll { $0.source == .copied && !$0.pinned }
-    }
-
-    /// Writes the Tray again, e.g. after "remember copies" changes what's kept on disk.
-    func saveNow() {
-        ShelfPersistenceService.shared.save(TrayRules.persisted(items, rememberCopies: Defaults[.trayRememberCopies]))
-    }
-
-    /// "Clear": everything except what's pinned.
-    func clearUnpinned() {
-        items.filter { !$0.pinned }.forEach { $0.cleanupStoredData() }
-        items.removeAll { !$0.pinned }
-    }
-
-    /// Adds a screenshot or a copy as the newest item, then trims to the caps.
+    /// A screenshot, download or copy, as the newest item; then trims to the caps.
     func hold(_ item: ShelfItem) {
         var next = TrayRules.inserting(item, into: items)
         let over = TrayRules.overCap(next)
-        next.filter { over.contains($0.id) }.forEach { $0.cleanupStoredData() }
+        discard(next.filter { over.contains($0.id) })
         next.removeAll { over.contains($0.id) }
         items = next
     }
+
+    // MARK: - Removing
+
+    func remove(_ item: ShelfItem) {
+        discard([item])
+        items.removeAll { $0.id == item.id }
+    }
+
+    func removeAll() {
+        discard(items)
+        items = []
+    }
+
+    /// "Clear": everything except what's pinned.
+    func clearUnpinned() { removeWhere { !$0.pinned } }
+
+    /// Clipboard history switched off: the unpinned copies go.
+    func forgetCopies() { removeWhere { $0.source == .copied && !$0.pinned } }
+
+    /// Items whose files are gone (deleted in Finder, an ejected drive).
+    func cleanupInvalidItems() {
+        let files = items.compactMap { item -> (UUID, Data)? in
+            if case .file(let bookmark) = item.kind { return (item.id, bookmark) }
+            return nil
+        }
+        Task {
+            var missing: Set<UUID> = []
+            for (id, bookmark) in files where !(await Bookmark(data: bookmark).validate()) { missing.insert(id) }
+            // Only those: anything added meanwhile stays
+            if !missing.isEmpty { removeWhere { missing.contains($0.id) } }
+        }
+    }
+
+    private func removeWhere(_ condition: (ShelfItem) -> Bool) {
+        let gone = items.filter(condition)
+        guard !gone.isEmpty else { return }
+        discard(gone)
+        let ids = Set(gone.map(\.id))
+        items.removeAll { ids.contains($0.id) }
+    }
+
+    /// Deletes NitNotch's own files for these items and forgets their locations.
+    private func discard(_ gone: [ShelfItem]) {
+        for item in gone {
+            item.cleanupStoredData()
+            resolved[item.id] = nil
+        }
+    }
+
+    // MARK: - Pinning, saving
 
     func setPinned(_ item: ShelfItem, _ pinned: Bool) {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[index].pinned = pinned
     }
 
-    /// Clears unpinned screenshots and copies past their time.
+    /// Writes the Tray (also when "remember copies" changes what's kept on disk).
+    func saveNow() {
+        ShelfPersistenceService.shared.save(TrayRules.persisted(items, rememberCopies: Defaults[.trayRememberCopies]))
+    }
+
+    // MARK: - Expiry
+
+    /// Begins clearing unpinned screenshots, downloads and copies when they're due.
+    func startExpiry() {
+        // A different "clear after" moves the next due time
+        clearAfterWatch = Defaults.publisher(.trayClearAfter, options: []).sink { [weak self] _ in
+            Task { @MainActor in
+                self?.clearExpired()
+                self?.scheduleExpiry()
+            }
+        }
+        clearExpired()
+        scheduleExpiry()
+    }
+
+    /// Sleeps until the next item is due, rather than checking every minute.
+    private func scheduleExpiry() {
+        expiryTask?.cancel()
+        guard let due = TrayRules.nextExpiry(items, after: Defaults[.trayClearAfter].interval) else { return }
+        expiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(due.timeIntervalSinceNow, 0) + 1))
+            guard !Task.isCancelled else { return }
+            self?.clearExpired()
+        }
+    }
+
     func clearExpired(now: Date = Date()) {
         let gone = TrayRules.expired(items, now: now, after: Defaults[.trayClearAfter].interval)
-        guard !gone.isEmpty else { return }
-        items.filter { gone.contains($0.id) }.forEach { $0.cleanupStoredData() }
-        items.removeAll { gone.contains($0.id) }
+        removeWhere { gone.contains($0.id) }
     }
 
-    private var expiryTask: Task<Void, Never>?
+    // MARK: - Files
 
-    /// Checks for expired items every minute while NitNotch runs.
-    func startExpiry() {
-        expiryTask?.cancel()
-        expiryTask = Task { [weak self] in
-            while !Task.isCancelled {
-                self?.clearExpired()
-                try? await Task.sleep(for: .seconds(60))
-            }
-        }
-    }
-
-    func updateBookmark(for item: ShelfItem, bookmark: Data) {
-        guard let idx = items.firstIndex(where: { $0.id == item.id }) else { return }
-        if case .file = items[idx].kind {
-            items[idx].kind = .file(bookmark: bookmark)
-        }
-    }
-
-    private func scheduleDeferredBookmarkUpdate(for item: ShelfItem, bookmark: Data) {
-        pendingBookmarkUpdates[item.id] = bookmark
-        
-        // Cancel existing task and schedule a new one
-        updateTask?.cancel()
-        updateTask = Task { @MainActor [weak self] in
-            await Task.yield()
-            
-            guard let self = self else { return }
-            
-            for (itemID, bookmarkData) in self.pendingBookmarkUpdates {
-                if let idx = self.items.firstIndex(where: { $0.id == itemID }),
-                   case .file = self.items[idx].kind {
-                    self.items[idx].kind = .file(bookmark: bookmarkData)
-                }
-            }
-            
-            self.pendingBookmarkUpdates.removeAll()
-        }
-    }
-
-
-    func load(_ providers: [NSItemProvider]) {
-        guard !providers.isEmpty else { return }
-        isLoading = true
-        Metrics.shared.count(.shelfDrops)
-        Task { [weak self] in
-            let dropped = await TrayDrops.items(from: providers)
-            await MainActor.run {
-                self?.add(dropped)
-                self?.isLoading = false
-            }
-        }
-    }
-
-    func cleanupInvalidItems() {
-        Task { [weak self] in
-            guard let self else { return }
-            var invalid: Set<UUID> = []
-            for item in self.items {
-                if case .file(let data) = item.kind, !(await Bookmark(data: data).validate()) {
-                    item.cleanupStoredData()
-                    invalid.insert(item.id)
-                }
-            }
-            // Remove only what failed: items added while this ran must survive
-            guard !invalid.isEmpty else { return }
-            await MainActor.run { self.items.removeAll { invalid.contains($0.id) } }
-        }
-    }
-
-
+    /// Where a file item is now. Cached; a moved file's bookmark is refreshed and saved.
     func resolveFileURL(for item: ShelfItem) -> URL? {
-        guard case .file(let bookmarkData) = item.kind else { return nil }
-        let bookmark = Bookmark(data: bookmarkData)
-        let result = bookmark.resolve()
-        if let refreshed = result.refreshedData, refreshed != bookmarkData {
-            NSLog("Bookmark for \(item) stale; refreshing")
-            scheduleDeferredBookmarkUpdate(for: item, bookmark: refreshed)
+        guard case .file(let bookmark) = item.kind else { return nil }
+        if let cached = resolved[item.id], cached.bookmark == bookmark { return cached.url }
+        let (url, refreshed) = Bookmark(data: bookmark).resolve()
+        guard let url else { return nil }
+        resolved[item.id] = (refreshed ?? bookmark, url)
+        if let refreshed {
+            // Not during a view update: publishing then is not allowed
+            Task { self.replaceBookmark(of: item.id, with: refreshed) }
         }
-        return result.url
+        return url
     }
 
+    /// The same, for actions (copy, share, drag) that need the freshest answer.
     func resolveAndUpdateBookmark(for item: ShelfItem) -> URL? {
-        guard case .file(let bookmarkData) = item.kind else { return nil }
-        let bookmark = Bookmark(data: bookmarkData)
-        let result = bookmark.resolve()
-        if let refreshed = result.refreshedData, refreshed != bookmarkData {
-            NSLog("Bookmark for \(item) stale; refreshing")
-            updateBookmark(for: item, bookmark: refreshed)
-        }
-        return result.url
+        resolved[item.id] = nil
+        return resolveFileURL(for: item)
     }
 
+    private func replaceBookmark(of id: UUID, with bookmark: Data) {
+        guard let index = items.firstIndex(where: { $0.id == id }), case .file = items[index].kind else { return }
+        items[index].kind = .file(bookmark: bookmark)
+    }
 }
