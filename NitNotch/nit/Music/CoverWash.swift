@@ -47,9 +47,8 @@ struct CoverWash: View {
         return GlassLook.look(material, strength: strength, closed: !open)
     }
 
-    /// Full strength on Now Playing; a quieter wash behind the other tabs. On glass the album
-    /// only tints: a full wash would make the bottom edge, which should be clearest, opaque.
-    private var washStrength: Double { (coordinator.currentView == .home ? 1 : 0.5) * (glass == nil ? 1 : 0.22) }
+    /// Full strength on Now Playing; a quieter wash behind the other tabs.
+    private var washStrength: Double { coordinator.currentView == .home ? 1 : 0.5 }
 
     var body: some View {
         let palette = musicManager.coverPalette
@@ -64,7 +63,9 @@ struct CoverWash: View {
             } else {
                 Color.black
             }
-            if isActive {
+            // On glass the album shows through the glass's tint instead (a wash here would sit
+            // under the glass, unseen but still drawn)
+            if isActive && glass == nil {
                 ZStack {
                     // Over the black base: nothing at all through the tab row (it reads as the
                     // hardware), then an eased fade so no line shows where the colour begins
