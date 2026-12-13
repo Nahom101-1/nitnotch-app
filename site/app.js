@@ -4,7 +4,7 @@ const CONFIG = {
   download: "https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg",
   // Polar checkout link; empty hides the Buy button
   buy: "",
-  version: "0.9.3",
+  version: "0.9.4",
 };
 
 for (const link of document.querySelectorAll("[data-link]")) {

@@ -71,3 +71,4 @@ beta.env
 !.dev.vars.example
 .env*
 !.env.example
+.cloudflare/
