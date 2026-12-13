@@ -26,7 +26,7 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .look: "Look"
         case .indicators: "Indicators"
         case .calendar: "Calendar"
-        case .shelf: "Shelf"
+        case .shelf: "Tray"
         case .licence: "Licence"
         case .about: "About"
         }

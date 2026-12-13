@@ -17,6 +17,7 @@ struct PermissionsView: View {
     @State private var calendar = EKEventStore.authorizationStatus(for: .event) == .fullAccess
     @State private var reminders = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
     @State private var accessibility = false
+    @ObservedObject private var screenshots = ScreenshotWatcher.shared
     private let calendarService = CalendarService()
 
     var body: some View {
@@ -41,6 +42,11 @@ struct PermissionsView: View {
                               granted: accessibility) {
                     await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true)
                     accessibility = await XPCHelperClient.shared.isAccessibilityAuthorized()
+                }
+                PermissionRow(symbol: "camera.viewfinder", title: "Screenshots folder",
+                              detail: "New screenshots wait in the Tray, ready to drag or paste.",
+                              granted: screenshots.hasAccess) {
+                    screenshots.requestAccess()
                 }
                 PermissionRow(symbol: "web.camera", title: "Camera",
                               detail: "A mirror in the notch. Nothing is recorded.", granted: camera) {

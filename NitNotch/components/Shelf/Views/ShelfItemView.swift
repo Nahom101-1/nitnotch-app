@@ -13,8 +13,6 @@ import QuickLook
 
 struct ShelfItemView: View {
     let item: ShelfItem
-    /// Ticket number printed on the stub (1-based position on the shelf).
-    var number: Int = 1
     @EnvironmentObject var vm: NotchViewModel
     @ObservedObject var selection = ShelfSelectionModel.shared
     @StateObject private var viewModel: ShelfItemViewModel
@@ -22,37 +20,27 @@ struct ShelfItemView: View {
     @State private var showStack = false
     @State private var cachedPreviewImage: NSImage?
     @State private var debouncedDropTarget = false
-    @State private var ticketDetail = ""
+    @State private var isHovering = false
+    @State private var justCopied = false
 
     private var isSelected: Bool { viewModel.isSelected }
     private var isTearing: Bool { selection.isDragging && isSelected }
     private var shouldHideDuringDrag: Bool { selection.isDragging && selection.isSelected(item.id) && false }
     
-    init(item: ShelfItem, number: Int = 1) {
+    init(item: ShelfItem) {
         self.item = item
-        self.number = number
         _viewModel = StateObject(wrappedValue: ShelfItemViewModel(item: item))
     }
 
     var body: some View {
         ZStack {
             if !shouldHideDuringDrag {
-                TicketStubView(
-                    number: number,
-                    displayName: item.displayName,
-                    typeLabel: TicketInfo.typeLabel(for: item),
-                    detail: ticketDetail,
-                    thumbnail: viewModel.thumbnail,
-                    isSelected: isSelected,
-                    isDropTarget: debouncedDropTarget
-                )
-                // Tickets sit slightly askew; a dragged one lifts as if torn off
-                .rotationEffect(.degrees(isTearing ? -6 : (number.isMultiple(of: 2) ? 2.5 : -2)))
-                .offset(y: isTearing ? -6 : 0)
-                .contentShape(Rectangle())
-                .animation(.easeInOut(duration: 0.1), value: debouncedDropTarget)
-                .animation(.easeInOut(duration: 0.1), value: isSelected)
-                .animation(NitTheme.openSpring, value: isTearing)
+                TrayCard(item: item, thumbnail: viewModel.thumbnail, isSelected: isSelected || debouncedDropTarget,
+                         isHovering: isHovering, justCopied: justCopied)
+                    // A dragged card lifts a little
+                    .offset(y: isTearing ? -4 : 0)
+                    .contentShape(Rectangle())
+                    .animation(NitMotion.quick, value: isTearing)
 
                 DraggableClickHandler(
                     item: item,
@@ -64,13 +52,21 @@ struct ShelfItemView: View {
                     onRightClick: viewModel.handleRightClick,
                     onClick: { event, nsview in
                         viewModel.handleClick(event: event, view: nsview)
-                    }
+                    },
+                    onPlainClick: copy
                 )
+                // On top of the click handler so they get their own clicks
+                if isHovering && !selection.isDragging {
+                    hoverButtons
+                        .transition(.opacity)
+                }
             } else {
                 Color.clear
-                    .frame(width: 104, height: 142)
+                    .frame(width: TrayCard.side, height: TrayCard.side + 30)
             }
         }
+        .onHover { isHovering = $0 }
+        .animation(NitMotion.quick, value: isHovering)
         .onChange(of: viewModel.isDropTargeted) { _, targeted in
             vm.dragDetectorTargeting = targeted
             // Debounce drop target state changes
@@ -78,9 +74,6 @@ struct ShelfItemView: View {
                 try? await Task.sleep(for: .milliseconds(50))
                 debouncedDropTarget = targeted
             }
-        }
-        .task(id: item.id) {
-            ticketDetail = await TicketInfo.detail(for: item)
         }
         .onAppear {
             Task { 
@@ -105,6 +98,45 @@ struct ShelfItemView: View {
 
     // MARK: - View Components
 
+    /// Pin, share and remove, over the card's top edge.
+    private var hoverButtons: some View {
+        VStack {
+            HStack(spacing: 4) {
+                hoverButton(item.pinned ? "pin.slash.fill" : "pin.fill", item.pinned ? "Unpin" : "Pin") {
+                    ShelfStateViewModel.shared.setPinned(item, !item.pinned)
+                }
+                hoverButton("square.and.arrow.up", "Share") { TrayActions.share(item) }
+                Spacer(minLength: 0)
+                hoverButton("xmark", "Remove") { ShelfStateViewModel.shared.remove(item) }
+            }
+            .padding(5)
+            Spacer()
+        }
+        .frame(width: TrayCard.side, height: TrayCard.side + 30)
+    }
+
+    private func hoverButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(.black.opacity(0.7)))
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    private func copy() {
+        TrayActions.copy(item)
+        justCopied = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.1))
+            justCopied = false
+        }
+    }
+
     // MARK: - Drag Preview Rendering
     
     @MainActor
@@ -126,7 +158,8 @@ private struct DraggableClickHandler<Content: View>: NSViewRepresentable {
     @ViewBuilder let dragPreviewContent: () -> Content
     let onRightClick: (NSEvent, NSView) -> Void
     let onClick: (NSEvent, NSView) -> Void
-    
+    var onPlainClick: () -> Void = {}
+
     func makeNSView(context: Context) -> DraggableClickView {
         let view = DraggableClickView()
         view.item = item
@@ -134,6 +167,7 @@ private struct DraggableClickHandler<Content: View>: NSViewRepresentable {
         view.dragPreviewImage = cachedPreviewImage ?? renderDragPreview()
         view.onRightClick = onRightClick
         view.onClick = onClick
+        view.onPlainClick = onPlainClick
         return view
     }
     
@@ -146,6 +180,7 @@ private struct DraggableClickHandler<Content: View>: NSViewRepresentable {
         }
         nsView.onRightClick = onRightClick
         nsView.onClick = onClick
+        nsView.onPlainClick = onPlainClick
     }
     
     private func renderDragPreview() -> NSImage {
@@ -167,6 +202,8 @@ private struct DraggableClickHandler<Content: View>: NSViewRepresentable {
         var dragPreviewImage: NSImage?
         var onRightClick: ((NSEvent, NSView) -> Void)?
         var onClick: ((NSEvent, NSView) -> Void)?
+        /// A single click that didn't turn into a drag: copies the item.
+        var onPlainClick: (() -> Void)?
 
         private var mouseDownEvent: NSEvent?
         private let dragThreshold: CGFloat = 3.0
@@ -180,6 +217,16 @@ private struct DraggableClickHandler<Content: View>: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             mouseDownEvent = event
             onClick?(event, self)
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            // Still set means no drag started; modifiers mean selecting, not copying
+            if let down = mouseDownEvent, down.clickCount == 1,
+               down.modifierFlags.intersection([.shift, .command, .control, .option]).isEmpty {
+                onPlainClick?()
+            }
+            mouseDownEvent = nil
+            super.mouseUp(with: event)
         }
         
         override func mouseDragged(with event: NSEvent) {

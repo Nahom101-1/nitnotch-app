@@ -9,13 +9,37 @@ import SwiftUI
 struct ShelfSettings: View {
     @Default(.quickShareProvider) var quickShareProvider
     @Default(.expandedDragDetection) var expandedDragDetection
+    @Default(.trayScreenshots) var trayScreenshots
+    @Default(.trayClearAfter) var trayClearAfter
+    @Default(.trayExcludedApps) var trayExcludedApps
     @StateObject private var quickShareService = QuickShareService.shared
+    @ObservedObject private var screenshots = ScreenshotWatcher.shared
 
     var body: some View {
-        SettingsPage(title: "Shelf", symbol: "tray.full.fill",
-                     subtitle: "Drop files on the notch to keep or share them.", tint: .blue) {
+        SettingsPage(title: "Tray", symbol: "tray.full.fill",
+                     subtitle: "Screenshots, what you copy, and files you drop, in one place.", tint: .blue) {
             Section {
-                Defaults.Toggle("Enable shelf", key: .showShelf)
+                Defaults.Toggle("Show the Tray", key: .showShelf)
+                Defaults.Toggle("Keep new screenshots", key: .trayScreenshots)
+                if trayScreenshots {
+                    HStack {
+                        Text(screenshots.folder.map { "Watching \($0.lastPathComponent)" } ?? "NitNotch needs to see your screenshots folder.")
+                            .foregroundStyle(screenshots.hasAccess ? .secondary : .primary)
+                        Spacer()
+                        Button(screenshots.hasAccess ? "Change…" : "Allow Access…") { screenshots.requestAccess() }
+                    }
+                }
+                Defaults.Toggle("Keep what you copy", key: .trayClipboard)
+                Picker("Clear unpinned items", selection: $trayClearAfter) {
+                    ForEach(TrayClearAfter.allCases) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text("Pinned items and files you drop stay until you remove them. Password managers' copies are never kept.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Picker("Share with", selection: $quickShareProvider) {
                     ForEach(quickShareService.availableProviders, id: \.id) { provider in
                         Label {
@@ -35,7 +59,21 @@ struct ShelfSettings: View {
 
             MoreOptions("shelf") {
                 Section {
-                    Defaults.Toggle("Open the shelf when it has items", key: .openShelfByDefault)
+                    Defaults.Toggle("Remember copied items after a restart", key: .trayRememberCopies)
+                    LabeledContent("Never keep copies from") {
+                        Menu(trayExcludedApps.isEmpty ? "No apps" : "\(trayExcludedApps.count) apps") {
+                            ForEach(runningApps, id: \.self) { id in
+                                Toggle(Self.appName(id), isOn: Binding(
+                                    get: { trayExcludedApps.contains(id) },
+                                    set: { on in
+                                        if on { trayExcludedApps.append(id) } else { trayExcludedApps.removeAll { $0 == id } }
+                                    }
+                                ))
+                            }
+                        }
+                        .fixedSize()
+                    }
+                    Defaults.Toggle("Open the Tray when it has items", key: .openShelfByDefault)
                     Defaults.Toggle("Bigger drop area", key: .expandedDragDetection)
                         .onChange(of: expandedDragDetection) {
                             NotificationCenter.default.post(name: .expandedDragDetectionChanged, object: nil)
@@ -46,6 +84,19 @@ struct ShelfSettings: View {
             }
         }
         .task { await quickShareService.discoverAvailableProviders() }
+    }
+
+    /// Excluded apps plus whatever is running now, by name.
+    private var runningApps: [String] {
+        let running = NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap(\.bundleIdentifier)
+        return Array(Set(running + trayExcludedApps)).sorted { Self.appName($0) < Self.appName($1) }
+    }
+
+    private static func appName(_ bundleID: String) -> String {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return bundleID }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 
     @ViewBuilder

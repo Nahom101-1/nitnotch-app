@@ -1,0 +1,52 @@
+//
+//  TrayActions.swift
+//  NitNotch
+//
+//  What a click or a hover button does to a Tray item.
+//
+
+import AppKit
+
+@MainActor
+enum TrayActions {
+    /// Files copied out keep their sandbox access until the next copy, so pasting works.
+    private static var accessing: [URL] = []
+
+    /// Puts the item on the clipboard: images as images (so they paste into chats), files as
+    /// files, links as links, text as text.
+    static func copy(_ item: ShelfItem) {
+        let pasteboard = NSPasteboard.general
+        accessing.forEach { $0.stopAccessingSecurityScopedResource() }
+        accessing = []
+        pasteboard.clearContents()
+        switch item.kind {
+        case .text(let string):
+            pasteboard.setString(string, forType: .string)
+        case .link(let url):
+            pasteboard.writeObjects([url as NSURL])
+            pasteboard.setString(url.absoluteString, forType: .string)
+        case .file:
+            guard let url = ShelfStateViewModel.shared.resolveAndUpdateBookmark(for: item) else { return }
+            if url.startAccessingSecurityScopedResource() { accessing = [url] }
+            var objects: [NSPasteboardWriting] = [url as NSURL]
+            if let image = NSImage(contentsOf: url) { objects.insert(image, at: 0) }
+            pasteboard.writeObjects(objects)
+        }
+        ClipboardWatcher.shared.noteOwnCopy()
+        Metrics.shared.count(.clipsRecopied)
+    }
+
+    /// Opens the share menu for the item at the pointer.
+    static func share(_ item: ShelfItem) {
+        let payload: [Any]
+        switch item.kind {
+        case .text(let string): payload = [string]
+        case .link(let url): payload = [url]
+        case .file:
+            guard let url = ShelfStateViewModel.shared.resolveAndUpdateBookmark(for: item) else { return }
+            payload = [url]
+        }
+        let provider = QuickShareProvider(id: "System Share Menu", imageData: nil, supportsRawText: true)
+        Task { await QuickShareService.shared.shareFilesOrText(payload, using: provider, from: nil) }
+    }
+}

@@ -42,48 +42,46 @@ struct FileShareView: View {
 
     /// What the drop zone is doing, when it's doing something.
     private var busyLabel: String? {
-        if quickShare.isPickerOpen { return "choosing\nfiles…" }
-        if isProcessing { return "sharing…" }
+        if quickShare.isPickerOpen { return "Choosing…" }
+        if isProcessing { return "Sharing…" }
         return nil
     }
 
-    /// The drop zone is a dashed stamp that inks itself blue on hover.
+    /// A dashed target beside the cards: drop a card or a file on it to send it.
     private var dropArea: some View {
-        let inked = vm.dropZoneTargeting || isHovering
+        let ink = MusicManager.shared.ink
+        let active = vm.dropZoneTargeting || isHovering
         return ZStack {
-            RoundedRectangle(cornerRadius: 14)
-                .fill(inked ? NitTheme.risoBlue.opacity(0.16) : Color.white.opacity(0.02))
+            RoundedRectangle(cornerRadius: TrayCard.radius, style: .continuous)
+                .fill(active ? ink.accent.opacity(0.14) : ink.surface.opacity(0.4))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(
-                            inked ? NitTheme.risoBlue : NitTheme.risoBlue.opacity(0.55),
-                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4])
-                        )
+                    RoundedRectangle(cornerRadius: TrayCard.radius, style: .continuous)
+                        .strokeBorder(active ? ink.accent : ink.secondaryText.opacity(0.4),
+                                      style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
                 )
-
-            VStack(spacing: 8) {
-                Image(systemName: busyLabel == nil ? "arrow.down" : "ellipsis")
-                    .font(.system(size: 22, weight: .light))
-                    .foregroundStyle(NitTheme.risoBlue)
-                    .offset(y: vm.dropZoneTargeting ? 3 : 0)
+            VStack(spacing: 5) {
+                Image(systemName: busyLabel == nil ? (selectedProvider.id == "AirDrop" ? "dot.radiowaves.up.forward" : "square.and.arrow.up") : "ellipsis")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(active ? ink.accent : ink.secondaryText)
+                    .offset(y: vm.dropZoneTargeting ? 2 : 0)
                     .contentTransition(.symbolEffect(.replace))
                 // While busy the words change; nothing is drawn on top of them
-                Text(busyLabel ?? "drop here\nto \(selectedProvider.id)")
-                    .font(NitTheme.titleSerif(15))
-                    .foregroundStyle(.white.opacity(inked || busyLabel != nil ? 0.95 : 0.75))
+                Text(busyLabel ?? (selectedProvider.id == "AirDrop" ? "AirDrop" : "Share"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(ink.primaryText)
+                    .lineLimit(2)
                     .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.7)
-                Text(busyLabel == nil ? "or click to pick" : "one moment")
-                    .nitLabel(NitTheme.risoBlue, size: 7.5)
+                Text(busyLabel == nil ? "drop or click" : "one moment")
+                    .font(NitTheme.mono(8))
+                    .foregroundStyle(ink.secondaryText)
             }
-            .padding(10)
-            .animation(NitTheme.openSpring, value: vm.dropZoneTargeting)
+            .padding(6)
+            .animation(NitMotion.quick, value: vm.dropZoneTargeting)
             .animation(NitMotion.quick, value: busyLabel)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 14))
+        .contentShape(RoundedRectangle(cornerRadius: TrayCard.radius))
         .onHover { isHovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: inked)
+        .animation(.easeOut(duration: 0.15), value: active)
     }
 
     // MARK: - Actions

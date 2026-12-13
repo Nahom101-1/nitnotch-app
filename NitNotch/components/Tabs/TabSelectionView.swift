@@ -17,7 +17,7 @@ struct TabModel: Identifiable {
 
 let tabs = [
     TabModel(label: "Now Playing", icon: "music.note", view: .home),
-    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
+    TabModel(label: "Tray", icon: "tray.fill", view: .shelf),
     TabModel(label: "Calendar", icon: "calendar", view: .calendar)
 ]
 

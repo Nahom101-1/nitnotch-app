@@ -59,6 +59,12 @@ final class ShelfStateViewModel: ObservableObject {
 
     // MARK: - Tray
 
+    /// "Clear": everything except what's pinned.
+    func clearUnpinned() {
+        items.filter { !$0.pinned }.forEach { $0.cleanupStoredData() }
+        items.removeAll { !$0.pinned }
+    }
+
     /// Adds a screenshot or a copy as the newest item, then trims to the caps.
     func hold(_ item: ShelfItem) {
         var next = TrayRules.inserting(item, into: items)
