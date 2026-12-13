@@ -313,6 +313,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         LicenceStore.shared.start()
         ClipboardWatcher.shared.start()
         ScreenshotWatcher.shared.start()
+        GitHubActionsWatcher.shared.start()
         ShelfStateViewModel.shared.startExpiry()
         _ = Updates.shared
 
