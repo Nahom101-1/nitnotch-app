@@ -56,6 +56,13 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: "notchHeightMode"), "Match real notch height")
     }
 
+    func testTrayGlassOffBecomesASolidNotch() {
+        defaults.set(false, forKey: "trayGlass")
+        Migrations.run(defaults, domain: suite, support: nil)
+        XCTAssertEqual(defaults.string(forKey: "notchMaterial"), "solid")
+        XCTAssertNil(defaults.object(forKey: "trayGlass"))
+    }
+
     func testShelfDirectoryIsCopied() throws {
         let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let old = support.appendingPathComponent("boringNotch/Shelf")

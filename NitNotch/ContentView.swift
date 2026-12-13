@@ -25,6 +25,7 @@ struct ContentView: View {
     @Default(.extendHoverArea) private var extendHoverArea
     @Default(.enableGestures) private var gesturesOn
     @Default(.closeGestureEnabled) private var closeGestureOn
+    @Default(.notchMaterial) private var material
 
     @State private var isHovering = false
     @State private var hoverTask: Task<Void, Never>?
@@ -76,6 +77,13 @@ struct ContentView: View {
             .padding([.horizontal, .bottom], open ? 12 : 0)
             .background { CoverWash() }
             .clipShape(NotchShape(topCornerRadius: top, bottomCornerRadius: bottom, floating: vm.notchKind == .pill))
+            .overlay {
+                // Glass catches the light along its edge (where there's glass to catch it)
+                if material != .solid && (open || vm.notchKind != .hardwareNotch) {
+                    GlassRim(shape: NotchShape(topCornerRadius: top, bottomCornerRadius: bottom, floating: vm.notchKind == .pill))
+                        .transition(.opacity)
+                }
+            }
             .overlay(alignment: .top) {
                 // Seals a notch to the screen's edge; a pill floats free
                 if vm.notchKind != .pill {

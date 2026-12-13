@@ -46,6 +46,11 @@ enum Migrations {
         if stored["notchHeightMode"] as? String == WindowHeightMode.custom.rawValue {
             defaults.set(WindowHeightMode.matchRealNotchSize.rawValue, forKey: "notchHeightMode")
         }
+        // The Tray's glass switch became the whole notch's material
+        if stored["trayGlass"] as? Bool == false, stored["notchMaterial"] == nil {
+            defaults.set(NotchMaterial.solid.rawValue, forKey: "notchMaterial")
+        }
+        defaults.removeObject(forKey: "trayGlass")
         if let support { copyShelfDirectory(in: support) }
     }
 

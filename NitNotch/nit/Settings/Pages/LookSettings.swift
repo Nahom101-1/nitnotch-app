@@ -27,6 +27,8 @@ struct LookSettings: View {
                     .listRowBackground(Color.clear)
             }
 
+            NotchMaterialSection()
+
             Section {
                 Picker("Notch colours", selection: $colorMode) {
                     ForEach(NotchColorMode.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -282,3 +284,41 @@ enum PresetAccentColor: String, CaseIterable, Identifiable {
             && abs(a.blueComponent - b.blueComponent) < 0.01
     }
 }
+
+/// What the notch is made of, and how see-through.
+private struct NotchMaterialSection: View {
+    @Default(.notchMaterial) private var material
+    @Default(.glassStrength) private var strength
+    @Default(.glassTint) private var tint
+
+    var body: some View {
+        Section {
+            Picker("Material", selection: $material.animation(NitMotion.quick)) {
+                ForEach(NotchMaterial.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            if material != .solid {
+                Slider(value: $strength, in: 0...1) {
+                    Text("See-through")
+                } minimumValueLabel: {
+                    Image(systemName: "circle.fill").font(.caption).foregroundStyle(.secondary)
+                } maximumValueLabel: {
+                    Image(systemName: "circle.dotted").font(.caption).foregroundStyle(.secondary)
+                }
+                Toggle(isOn: $tint) {
+                    Text("Tint with the album")
+                    Text("The glass picks up the colour of the song that's playing.")
+                }
+            }
+        } header: {
+            Text("Notch material")
+        } footer: {
+            Text(material == .solid
+                 ? "Solid black, like the camera housing."
+                 : "Liquid Glass: what's behind the notch shows through. On a MacBook with a notch, the part level with the camera stays black.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+

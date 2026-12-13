@@ -65,3 +65,24 @@ final class NotchGeometryTests: XCTestCase {
         guard case .cameraCutout = screen(width: 1512, height: 982, notch: nil, safeTop: 32) else { return XCTFail() }
     }
 }
+
+final class GlassLookTests: XCTestCase {
+    func testSolidHasNoGlass() {
+        XCTAssertNil(GlassLook.look(.solid, strength: 1))
+    }
+
+    func testClearerMaterialsDarkenLessButNeverTooLittle() {
+        let smoked = GlassLook.look(.smoked, strength: 0.5)!.darkening
+        let glass = GlassLook.look(.glass, strength: 0.5)!.darkening
+        let clear = GlassLook.look(.clear, strength: 1)!.darkening
+        XCTAssertGreaterThan(smoked, glass)
+        XCTAssertGreaterThan(glass, clear)
+        XCTAssertGreaterThanOrEqual(clear, GlassLook.minimumDarkening)
+        XCTAssertTrue(GlassLook.look(.clear, strength: 0)!.clearGlass)
+    }
+
+    func testTheClosedNotchIsDarkerForItsSmallGlyphs() {
+        XCTAssertGreaterThan(GlassLook.look(.glass, strength: 0.5, closed: true)!.darkening,
+                             GlassLook.look(.glass, strength: 0.5)!.darkening)
+    }
+}
