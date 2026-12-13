@@ -197,4 +197,40 @@ final class WebsiteRenders: XCTestCase {
         let png = try XCTUnwrap(SelfieCard.render(photo: photo, song: song))
         try png.write(to: output.appendingPathComponent("selfie-card.png"))
     }
+
+    func testNotchStyles() throws {
+        let r = cornerRadiusInsets
+        func screen(_ title: String, _ detail: String, geometry: NotchGeometry, menu: CGFloat) -> some View {
+            VStack(alignment: .leading, spacing: 10) {
+                ZStack(alignment: .top) {
+                    LinearGradient(colors: [Color(red: 0.35, green: 0.3, blue: 0.75), Color(red: 0.75, green: 0.35, blue: 0.6)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Rectangle().fill(.white.opacity(0.88)).frame(height: menu)
+                    Color.black
+                        .frame(width: geometry.size.width + 2 * r.closed.bottom, height: geometry.size.height)
+                        .clipShape(NotchShape(topCornerRadius: r.closed.top, bottomCornerRadius: r.closed.bottom,
+                                              floating: geometry.kind == .pill))
+                        .padding(.top, geometry.topInset)
+                }
+                .frame(width: 420, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Text(title).font(.system(size: 17, weight: .semibold))
+                Text(detail).font(.system(size: 13)).foregroundStyle(.secondary)
+            }
+            .frame(width: 420, alignment: .leading)
+        }
+        let notch = NotchGeometry.resolve(shape: .notch(CGRect(x: 0, y: 0, width: 185, height: 32)), style: .automatic,
+                                          screenWidth: 1512, menuBar: 37)
+        let matched = NotchGeometry.resolve(shape: .none, style: .automatic, screenWidth: 1470, menuBar: 24)
+        let pill = NotchGeometry.resolve(shape: .cameraCutout(CGRect(x: 0, y: 0, width: 24, height: 32)), style: .automatic,
+                                         screenWidth: 1512, menuBar: 37)
+        let view = HStack(alignment: .top, spacing: 28) {
+            screen("MacBook with a notch", "Grows out of the real notch.", geometry: notch, menu: 37)
+            screen("Mac without a notch", "Gets a notch sized like a MacBook's.", geometry: matched, menu: 24)
+            screen("MacBook Pro with Dynamic Island", "Floats as a pill around the camera.", geometry: pill, menu: 37)
+        }
+        .padding(8)
+        .environment(\.colorScheme, .light)
+        try save(view, "notch-styles")
+    }
 }

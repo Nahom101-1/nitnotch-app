@@ -212,3 +212,5 @@ footer { max-width: 1000px; margin: 120px auto 0; padding: 20px 16px 40px; borde
   transform: rotate(-3deg); box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.4);
 }
 @media (max-width: 760px) { .selfie-art { order: 2; } }
+
+.product.wide { width: min(1000px, 100%); filter: none; }
