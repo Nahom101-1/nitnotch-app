@@ -289,6 +289,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         for url in urls {
             if SpotifyAuth.shared.handle(url: url) { continue }
             if handleNotchURL(url) { continue }
+            if AgentCenter.handle(url) { continue }
             PingCenter.shared.handle(url: url)
         }
     }

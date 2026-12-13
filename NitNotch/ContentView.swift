@@ -148,6 +148,8 @@ struct ContentView: View {
                         handleHover(hovering)
                     }
                     .onTapGesture {
+                        // A message from an agent or a build jumps to it instead of opening the notch
+                        if vm.notchState == .closed, PingCenter.shared.performAction() { return }
                         doOpen()
                     }
                     .modifier(MusicGestures())

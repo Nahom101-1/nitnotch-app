@@ -6,6 +6,7 @@
 //
 
 import Defaults
+import Foundation
 
 extension Defaults.Keys {
     /// Album-colour glow drawn around the notch in a click-through window.
@@ -38,6 +39,17 @@ extension Defaults.Keys {
     static let colorMode = Key<NotchColorMode>("colorMode", default: .cover)
     /// Hovering the closed notch first grows it a little to show the song, then opens it.
     static let peekOnHover = Key<Bool>("peekOnHover", default: true)
+    // Developer features, each off until turned on in Settings → Developer
+    /// Claude Code and Codex: say when an agent is done or needs you.
+    static let agentAlerts = Key<Bool>("agentAlerts", default: false)
+    /// Say when a terminal command that ran a while finishes.
+    static let terminalAlerts = Key<Bool>("terminalAlerts", default: false)
+    static let terminalMinSeconds = Key<Int>("terminalMinSeconds", default: 10)
+    /// Say when a GitHub Actions run in a watched repo finishes.
+    static let githubAlerts = Key<Bool>("githubAlerts", default: false)
+    static let githubRepos = Key<[String]>("githubRepos", default: [])
+    /// Where an agent event was last heard from, per source, to show "Connected".
+    static let agentLastSeen = Key<[String: Date]>("agentLastSeen", default: [:])
     /// Where the current lyric line shows while the notch is closed.
     static let closedLyrics = Key<ClosedLyricsPlacement>("closedLyrics", default: .off)
 }

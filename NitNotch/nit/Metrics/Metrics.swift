@@ -18,6 +18,7 @@ import TelemetryDeck
 enum UsageCounter: String, CaseIterable {
     case notchOpens, peeks, tabHome, tabShelf, tabCalendar, tabClips
     case shelfDrops, screenshotsHeld, clipsRecopied, timersStarted, meetingsJoined
+    case agentAlerts, terminalAlerts, ciAlerts
 }
 
 /// One day's counts, kept until the next day starts and they're sent as a summary.
@@ -166,6 +167,9 @@ final class Metrics: NSObject {
             "hud": String(Defaults[.hudReplacement]),
             "mirror": String(Defaults[.showMirror]),
             "spotifyConnected": String(Defaults[.spotifyConnected]),
+            "agentAlerts": String(Defaults[.agentAlerts]),
+            "terminalAlerts": String(Defaults[.terminalAlerts]),
+            "githubAlerts": String(Defaults[.githubAlerts]),
         ]
     }
 

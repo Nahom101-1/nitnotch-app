@@ -41,7 +41,13 @@ enum GlyphResolver {
     /// The glyph to show in `vm`'s closed notch, or nil for the plain notch or idle face.
     @MainActor
     static func current(vm: NotchViewModel) -> GlyphKind? {
-        guard vm.notchState == .closed, !vm.hideOnClosed else { return nil }
+        guard vm.notchState == .closed else { return nil }
+        // Over full-screen apps the notch stays quiet, except for what the user asked to hear
+        // about and can act on: an agent that needs them, a build that failed
+        if vm.hideOnClosed {
+            if let ping = PingCenter.shared.current, ping.prominent, ping.isActionable { return .ping(ping.status) }
+            return nil
+        }
         // After the trial, the closed notch is a plain notch
         guard !LicenceStore.shared.isLocked else { return nil }
         let coordinator = NotchCoordinator.shared

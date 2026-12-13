@@ -1,0 +1,43 @@
+#!/bin/sh
+# NitNotch hook: tells the notch that an agent or a terminal command needs you or is done.
+# Installed by NitNotch → Settings → Developer. It never blocks and always exits 0.
+#
+#   Claude Code:  nitnotch-hook claude            (event JSON on stdin)
+#   Codex:        nitnotch-hook codex <json>      (event JSON as the last argument)
+#   zsh:          nitnotch-hook terminal <exit status> <seconds> <command>
+
+source="$1"
+[ $# -gt 0 ] && shift
+[ "$source" = "claude" ] && set -- "$(head -c 65536)"
+
+# The app the event came from (Terminal, iTerm, Ghostty, VS Code, Cursor…), to jump back to it
+app="${__CFBundleIdentifier:-$TERM_PROGRAM}"
+
+# Keep only the fields the notch shows, so long agent replies never travel in the URL
+query=$(/usr/bin/osascript -l JavaScript -e '
+function run(argv) {
+  var source = argv[0], app = argv[1], rest = argv.slice(2), event = {};
+  if (source === "terminal") {
+    event = { status: Number(rest[0]), seconds: Number(rest[1]), command: String(rest[2] || "").slice(0, 200) };
+  } else {
+    var raw = {};
+    try { raw = JSON.parse(rest[rest.length - 1] || "{}"); } catch (e) {}
+    ["hook_event_name", "notification_type", "session_id", "cwd", "type", "thread-id"].forEach(function (key) {
+      if (raw[key] !== undefined) event[key] = raw[key];
+    });
+    if (typeof raw.message === "string") event.message = raw.message.slice(0, 200);
+  }
+  return "source=" + encodeURIComponent(source) + "&app=" + encodeURIComponent(app || "")
+    + "&event=" + encodeURIComponent(JSON.stringify(event));
+}' "$source" "$app" "$@" 2>/dev/null)
+
+# Deliver to the copy of NitNotch this script belongs to (…/NitNotch.app/Contents/Resources/),
+# not whichever copy macOS would pick for the link
+bundle="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
+if [ -n "$query" ]; then
+  case "$bundle" in
+    *.app) /usr/bin/open -g -a "$bundle" "nitnotch://agent?$query" >/dev/null 2>&1 ;;
+    *) /usr/bin/open -g "nitnotch://agent?$query" >/dev/null 2>&1 ;;
+  esac
+fi
+exit 0

@@ -10,7 +10,7 @@ import Defaults
 import SwiftUI
 
 enum SettingsPageID: String, CaseIterable, Identifiable {
-    case general, music, look, indicators, calendar, shelf, licence, about
+    case general, music, look, indicators, calendar, shelf, developer, licence, about
 
     var id: Self { self }
 
@@ -27,6 +27,7 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .indicators: "Indicators"
         case .calendar: "Calendar"
         case .shelf: "Tray"
+        case .developer: "Developer"
         case .licence: "Licence"
         case .about: "About"
         }
@@ -40,6 +41,7 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .indicators: "dial.medium"
         case .calendar: "calendar"
         case .shelf: "tray.full"
+        case .developer: "terminal"
         case .licence: "key"
         case .about: "info.circle"
         }
@@ -75,6 +77,7 @@ struct SettingsView: View {
             case .indicators: IndicatorsSettings()
             case .calendar: CalendarSettings()
             case .shelf: ShelfSettings()
+            case .developer: DeveloperSettings()
             case .licence: LicenceSettings()
             case .about: AboutSettings()
             }

@@ -70,10 +70,7 @@ final class ScreenshotWatcher: ObservableObject {
         return home.appendingPathComponent("Desktop", isDirectory: true)
     }
 
-    /// The user's home, not the sandbox container's.
-    private static var realHome: String {
-        getpwuid(getuid()).flatMap { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
-    }
+    private static var realHome: String { RealHome.path }
 
     /// True for files macOS wrote as a screenshot or screen recording.
     nonisolated static func isScreenCapture(_ url: URL) -> Bool {

@@ -473,7 +473,7 @@ enum PingGlyph {
         @ObservedObject var pings = PingCenter.shared
         var body: some View {
             if let ping = pings.current, ping.prominent {
-                Text(ping.status.label)
+                Text(ping.badge ?? ping.status.label)
                     .font(NitTheme.mono(10, medium: true))
                     .foregroundStyle(ping.status.color)
             } else if let ping = pings.current {
