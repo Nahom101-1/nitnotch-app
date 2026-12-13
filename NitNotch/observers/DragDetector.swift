@@ -2,116 +2,100 @@
 //  DragDetector.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-11-20.
+//  Notices a file, link or text being dragged towards the notch from another app, so the
+//  notch can open to catch it. Global mouse monitors see the drag; the drag pasteboard
+//  says whether anything droppable is being carried. That's checked only on the first few
+//  drag events of each press (it's filled as the drag starts), not on every one: most
+//  drags are text selections and window moves.
 //
 
-import Cocoa
+import AppKit
 import UniformTypeIdentifiers
 
-final class DragDetector {
+/// Decides, event by event, whether a press-and-drag carries something into the region.
+struct DragTracking {
+    enum Event: Equatable { case entered, exited }
 
-    // MARK: - Callbacks
+    /// How many drag events to wait for droppable content before deciding there's none.
+    static let patience = 15
 
-    typealias VoidCallback = () -> Void
-    typealias PositionCallback = (_ globalPoint: CGPoint) -> Void
+    private(set) var carrying = false
+    private var pressed = false
+    private var checks = 0
+    private var inside = false
 
-    var onDragEntersNotchRegion: VoidCallback?
-    var onDragExitsNotchRegion: VoidCallback?
-    var onDragMove: PositionCallback?
-
-
-    private var mouseDownMonitor: Any?
-    private var mouseDraggedMonitor: Any?
-    private var mouseUpMonitor: Any?
-
-    private var pasteboardChangeCount: Int = -1
-    private var isDragging: Bool = false
-    private var isContentDragging: Bool = false
-    private var hasEnteredNotchRegion: Bool = false
-
-    private let notchRegion: CGRect
-    private let dragPasteboard = NSPasteboard(name: .drag)
-
-    init(notchRegion: CGRect) {
-        self.notchRegion = notchRegion
+    mutating func press() {
+        self = DragTracking()
+        pressed = true
     }
 
-    // MARK: - Private Helpers
-    
-    /// Checks if the drag pasteboard contains valid content types that can be dropped on the shelf
-    private func hasValidDragContent() -> Bool {
-        let validTypes: [NSPasteboard.PasteboardType] = [
-            .fileURL,
-            NSPasteboard.PasteboardType(UTType.url.identifier),
-            .string
-        ]
-        return dragPasteboard.types?.contains(where: validTypes.contains) ?? false
+    /// `hasContent` is asked only while still undecided.
+    mutating func drag(at point: CGPoint, in region: CGRect, hasContent: () -> Bool) -> Event? {
+        guard pressed else { return nil }
+        if !carrying {
+            guard checks < Self.patience else { return nil }
+            checks += 1
+            guard hasContent() else { return nil }
+            carrying = true
+        }
+        let now = region.contains(point)
+        defer { inside = now }
+        if now && !inside { return .entered }
+        if !now && inside { return .exited }
+        return nil
+    }
+
+    mutating func release() {
+        self = DragTracking()
+    }
+}
+
+final class DragDetector {
+    var onDragEntersNotchRegion: (() -> Void)?
+    var onDragExitsNotchRegion: (() -> Void)?
+
+    private let region: CGRect
+    private var tracking = DragTracking()
+    private var monitors: [Any] = []
+    private let pasteboard = NSPasteboard(name: .drag)
+    private var countAtPress = 0
+
+    private static let droppable: [NSPasteboard.PasteboardType] = [.fileURL, .init(UTType.url.identifier), .string]
+
+    init(notchRegion: CGRect) {
+        region = notchRegion
     }
 
     func startMonitoring() {
         stopMonitoring()
-
-        // Track pasteboard to detect content drag
-        mouseDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
-            guard let self = self else { return }
-            self.pasteboardChangeCount = self.dragPasteboard.changeCount
-            self.isDragging = true
-            self.isContentDragging = false
-            self.hasEnteredNotchRegion = false
+        let down = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
+            guard let self else { return }
+            self.countAtPress = self.pasteboard.changeCount
+            self.tracking.press()
         }
-
-        // Track drag movement and notch region intersection
-        mouseDraggedMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDragged]) { [weak self] event in
-            guard let self = self else { return }
-            guard self.isDragging else { return }
-
-            let newContent = self.dragPasteboard.changeCount != self.pasteboardChangeCount
-            
-            // Detect if actual content is being dragged AND it's valid content
-            if newContent && !self.isContentDragging && self.hasValidDragContent() {
-                self.isContentDragging = true
+        let drag = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { [weak self] _ in
+            guard let self else { return }
+            let event = self.tracking.drag(at: NSEvent.mouseLocation, in: self.region) {
+                // New drag content since the press, of a kind the Tray takes
+                self.pasteboard.changeCount != self.countAtPress
+                    && self.pasteboard.types?.contains(where: Self.droppable.contains) == true
             }
-
-            // Only process position when content is being dragged
-            if self.isContentDragging {
-                let mouseLocation = NSEvent.mouseLocation
-                self.onDragMove?(mouseLocation)
-                
-                // Track notch region entry/exit
-                let containsMouse = self.notchRegion.contains(mouseLocation)
-                if containsMouse && !self.hasEnteredNotchRegion {
-                    self.hasEnteredNotchRegion = true
-                    self.onDragEntersNotchRegion?()
-                } else if !containsMouse && self.hasEnteredNotchRegion {
-                    self.hasEnteredNotchRegion = false
-                    self.onDragExitsNotchRegion?()
-                }
+            switch event {
+            case .entered: self.onDragEntersNotchRegion?()
+            case .exited: self.onDragExitsNotchRegion?()
+            case nil: break
             }
         }
-
-        mouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
-            guard let self = self else { return }
-            guard self.isDragging else { return }
-            
-            self.isDragging = false
-            self.isContentDragging = false
-            self.hasEnteredNotchRegion = false
-            self.pasteboardChangeCount = -1
+        let up = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            self?.tracking.release()
         }
+        monitors = [down, drag, up].compactMap { $0 }
     }
 
     func stopMonitoring() {
-        [mouseDownMonitor, mouseDraggedMonitor, mouseUpMonitor].forEach { monitor in
-            if let monitor = monitor {
-                NSEvent.removeMonitor(monitor)
-            }
-        }
-        mouseDownMonitor = nil
-        mouseDraggedMonitor = nil
-        mouseUpMonitor = nil
-        isDragging = false
-        isContentDragging = false
-        hasEnteredNotchRegion = false
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        tracking.release()
     }
 
     deinit {
