@@ -128,12 +128,20 @@ extension View {
 
 // MARK: - Liquid Glass
 
+enum NitGlass {
+    /// Draw glass as flat translucent shapes. Offscreen renders (the website's pictures) can't
+    /// draw Liquid Glass, so they switch this on.
+    @MainActor static var flat = false
+}
+
 extension View {
     /// Liquid Glass on macOS 26 and later; `fallback` painted flat before that.
     /// Glass over plain black reads as grey, so keep it to surfaces over the cover wash.
     @ViewBuilder
     func nitGlass<S: Shape>(in shape: S, tint: Color? = nil, fallback: Color = .clear) -> some View {
-        if #available(macOS 26.0, *) {
+        if NitGlass.flat {
+            background(shape.fill(tint?.opacity(0.6) ?? (fallback == .clear ? Color.white.opacity(0.13) : fallback)))
+        } else if #available(macOS 26.0, *) {
             glassEffect(.regular.tint(tint).interactive(), in: shape)
         } else {
             background(shape.fill(fallback))
@@ -143,7 +151,9 @@ extension View {
     /// Melts this glass into the other shapes sharing `id` (no-op before macOS 26).
     @ViewBuilder
     func nitGlassUnion(id: Int, in namespace: Namespace.ID) -> some View {
-        if #available(macOS 26.0, *) {
+        if NitGlass.flat {
+            self
+        } else if #available(macOS 26.0, *) {
             glassEffectUnion(id: id, namespace: namespace)
         } else {
             self
@@ -157,7 +167,9 @@ struct NitGlassGroup<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        if #available(macOS 26.0, *) {
+        if NitGlass.flat {
+            content
+        } else if #available(macOS 26.0, *) {
             GlassEffectContainer(spacing: spacing) { content }
         } else {
             content

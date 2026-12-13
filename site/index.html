@@ -41,26 +41,15 @@
           <span class="right">9:41</span>
         </div>
         <div class="aura"></div>
-        <div class="notch" data-state="closed">
-          <div class="closed-row">
-            <div class="mini-record"><i></i></div>
-            <div class="pulse"><i></i><i></i><i></i><i></i></div>
-          </div>
-          <div class="player">
-            <div class="sleeve"><div class="cover"></div><div class="vinyl"><i></i></div></div>
-            <div class="meta">
-              <p class="title">Velvet Hours</p>
-              <p class="artist">The Lanterns</p>
-              <p class="lyric">we drove all night with the windows down</p>
-              <div class="progress"><i></i></div>
-              <div class="controls"><span>⏮</span><span class="play">⏸</span><span>⏭</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="lyric-wing">so the city could hear us sing</div>
+        <!-- NitNotch's real views, rendered from the app (NitNotchTests/WebsiteRenders.swift) -->
+        <img class="shot" data-shot="music" src="img/real/closed-music.png" alt="" style="--w: 31.9%">
+        <img class="shot open" data-shot="open" src="img/real/open-player.png" alt="The open notch playing Velvet Hours by The Lanterns" style="--w: 69.1%">
+        <img class="shot" data-shot="meeting" src="img/real/closed-meeting.png" alt="" style="--w: 41.0%">
+        <img class="shot" data-shot="agent" src="img/real/closed-agent.png" alt="" style="--w: 41.0%">
+        <img class="shot" data-shot="timer" src="img/real/closed-timer.png" alt="" style="--w: 34.2%">
         <div class="cursor"></div>
       </div>
-      <p class="caption">This is what it looks like. Hover over the notch and it opens; move away and it tucks itself back in.</p>
+      <p class="caption">The real thing, drawn by the app: hover the notch and it opens; meetings, timers and agents speak up while it's closed.</p>
     </section>
 
     <!-- Features -->
@@ -90,9 +79,8 @@
       </article>
 
       <article class="feature">
-        <div class="demo demo-shelf" aria-hidden="true">
-          <div class="mini-notch wide"><span class="ticket">Screenshot</span></div>
-          <div class="file"></div>
+        <div class="demo demo-real" aria-hidden="true">
+          <img src="img/real/tray.png" alt="" style="width: 86%">
         </div>
         <div>
           <h3>Everything you just grabbed, in one tray</h3>
@@ -101,8 +89,8 @@
       </article>
 
       <article class="feature">
-        <div class="demo demo-calendar" aria-hidden="true">
-          <div class="mini-notch wide"><span class="event"><b>in 4 min</b> Design review · Join</span></div>
+        <div class="demo demo-real top" aria-hidden="true">
+          <img src="img/real/closed-meeting.png" alt="" style="width: 62%">
         </div>
         <div>
           <h3>Never late for a call</h3>
@@ -111,8 +99,8 @@
       </article>
 
       <article class="feature">
-        <div class="demo demo-timer" aria-hidden="true">
-          <div class="mini-notch"><span class="ring"></span><span class="time">24:59</span></div>
+        <div class="demo demo-real top" aria-hidden="true">
+          <img src="img/real/closed-timer.png" alt="" style="width: 52%">
         </div>
         <div>
           <h3>A focus timer that stays out of the way</h3>
@@ -131,8 +119,8 @@
       </article>
 
       <article class="feature dev">
-        <div class="demo demo-agent" aria-hidden="true">
-          <div class="mini-notch wide"><span class="agent"><b>Claude needs you</b> · api</span></div>
+        <div class="demo demo-agent demo-real top" aria-hidden="true">
+          <img src="img/real/closed-agent.png" alt="" style="width: 62%">
           <div class="term"><span>$ claude</span><span class="cursor-blink">▍</span></div>
         </div>
         <div>

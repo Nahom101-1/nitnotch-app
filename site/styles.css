@@ -90,7 +90,7 @@ p { margin: 0; }
 /* The animated "screen" */
 .screen {
   --w: min(920px, 100%);
-  position: relative; width: var(--w); aspect-ratio: 16 / 9;
+  position: relative; width: var(--w); aspect-ratio: 16 / 7.2;
   margin: clamp(40px, 6vw, 72px) auto 0;
   border-radius: 22px 22px 14px 14px; overflow: hidden;
   border: 1px solid var(--moon-faint);
@@ -105,11 +105,12 @@ p { margin: 0; }
     linear-gradient(180deg, #1b1830, #0f0d18);
 }
 .menubar {
-  position: absolute; top: 0; left: 0; right: 0; height: 4.2cqw;
-  display: flex; align-items: center; gap: 2.2cqw; padding: 0 2cqw;
-  font-size: 1.45cqw; color: rgba(255,255,255,.85); background: rgba(0,0,0,.18);
+  /* The hero is zoomed in on the top of a MacBook screen (about 1.8×) */
+  position: absolute; top: 0; left: 0; right: 0; height: 7.4cqw;
+  display: flex; align-items: center; gap: 3.6cqw; padding: 0 3.4cqw;
+  font-size: 2.5cqw; color: rgba(255,255,255,.85); background: rgba(0,0,0,.18);
 }
-.menubar .apple { width: 1.4cqw; height: 1.6cqw; background: rgba(255,255,255,.85); border-radius: 40% 40% 45% 45%; }
+.menubar .apple { width: 2.4cqw; height: 2.8cqw; background: rgba(255,255,255,.85); border-radius: 40% 40% 45% 45%; }
 .menubar span:nth-child(2) { font-weight: 700; }
 .menubar .right { margin-left: auto; }
 
@@ -337,3 +338,20 @@ footer img { border-radius: 5px; }
 }
 
 .feature p.eyebrow { color: var(--coral); font-size: 12px; margin-bottom: 14px; }
+
+/* ---------- Real renders ---------- */
+.shot {
+  position: absolute; top: 0; left: 0; right: 0; margin-inline: auto; width: var(--w); z-index: 2;
+  transform: scale(.94); transform-origin: top center;
+  opacity: 0; transition: opacity .3s ease, transform .55s cubic-bezier(.2,.9,.25,1);
+  pointer-events: none;
+}
+.shot.on { opacity: 1; transform: scale(1); }
+/* The open player grows out of the closed notch rather than fading in over it */
+.shot.open { transform: scale(.46, .16); }
+.shot.open.on { transform: scale(1); }
+.screen.is-open .aura { width: 70cqw; height: 30cqw; }
+.demo-real { display: grid; place-items: center; }
+.demo-real.top { place-items: start center; }
+.demo-real img { display: block; filter: drop-shadow(0 1.5cqw 3cqw rgba(0,0,0,.5)); }
+.demo-agent.demo-real .term { position: absolute; }

@@ -32,7 +32,7 @@ class MusicManager: ObservableObject {
     @Published var artistName: String = ""
     @Published var albumArt: NSImage = defaultImage
     @Published var isPlaying = false
-    @Published var album: String = "Self Love"
+    @Published var album: String = ""
     @Published var isPlayerIdle: Bool = true
     @Published var animations: NotchAnimations = .init()
     @Published var avgColor: NSColor = .white
@@ -769,3 +769,27 @@ class MusicManager: ObservableObject {
         }
     }
 }
+
+#if DEBUG
+extension MusicManager {
+    /// Puts a made-up song on, for rendering the website's pictures. Debug builds only.
+    func showPreviewSong(title: String, artist: String, album: String, art: NSImage, duration: TimeInterval,
+                         elapsed: TimeInterval, lyrics: [(time: Double, text: String)] = []) {
+        songTitle = title
+        artistName = artist
+        self.album = album
+        albumArt = art
+        isPlaying = false
+        isPlayerIdle = false
+        songDuration = duration
+        elapsedTime = elapsed
+        timestampDate = Date()
+        syncedLyrics = lyrics
+        if let render = CoverRender.make(from: art) {
+            coverRender = render
+            coverPalette = CoverPalette.styled(clusters: render.clusters, mode: .cover)
+        }
+    }
+}
+#endif
+
