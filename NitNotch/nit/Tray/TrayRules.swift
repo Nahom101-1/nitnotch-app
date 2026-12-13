@@ -11,7 +11,7 @@ import Defaults
 import Foundation
 
 enum TrayFilter: String, CaseIterable, Identifiable {
-    case all, screenshots, copied, files
+    case all, screenshots, downloads, copied, files
 
     var id: Self { self }
 
@@ -19,6 +19,7 @@ enum TrayFilter: String, CaseIterable, Identifiable {
         switch self {
         case .all: "All"
         case .screenshots: "Screenshots"
+        case .downloads: "Downloads"
         case .copied: "Copied"
         case .files: "Files"
         }
@@ -29,6 +30,7 @@ enum TrayFilter: String, CaseIterable, Identifiable {
         switch self {
         case .all: true
         case .screenshots: item.source == .screenshot
+        case .downloads: item.source == .downloaded
         case .copied: item.source == .copied
         case .files: item.source == .dropped
         }
@@ -103,7 +105,7 @@ enum TrayRules {
     /// The oldest unpinned screenshots and copies beyond the cap.
     static func overCap(_ items: [ShelfItem], cap: Int = cap) -> Set<UUID> {
         var drop: Set<UUID> = []
-        for source in [TraySource.screenshot, .copied] {
+        for source in [TraySource.screenshot, .downloaded, .copied] {
             let unpinned = items.filter { $0.source == source && !$0.pinned }.sorted { $0.addedAt < $1.addedAt }
             drop.formUnion(unpinned.dropLast(cap).map(\.id))
         }

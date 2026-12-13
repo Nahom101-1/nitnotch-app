@@ -118,7 +118,7 @@ struct TrayCard: View {
         case .copied:
             if case .file = item.kind { return isImage ? "Copied image" : item.displayName }
             return "Copied"
-        case .dropped: return item.displayName
+        case .dropped, .downloaded: return item.displayName
         }
     }
 

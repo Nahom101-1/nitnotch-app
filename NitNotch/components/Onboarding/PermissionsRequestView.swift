@@ -17,7 +17,8 @@ struct PermissionsView: View {
     @State private var calendar = EKEventStore.authorizationStatus(for: .event) == .fullAccess
     @State private var reminders = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
     @State private var accessibility = false
-    @ObservedObject private var screenshots = ScreenshotWatcher.shared
+    @ObservedObject private var screenshots = FolderWatcher.screenshots
+    @ObservedObject private var downloads = FolderWatcher.downloads
     private let calendarService = CalendarService()
 
     var body: some View {
@@ -47,6 +48,11 @@ struct PermissionsView: View {
                               detail: "New screenshots wait in the Tray, ready to drag or paste.",
                               granted: screenshots.hasAccess) {
                     screenshots.requestAccess()
+                }
+                PermissionRow(symbol: "arrow.down.circle", title: "Downloads folder",
+                              detail: "Finished downloads wait in the Tray too.",
+                              granted: downloads.hasAccess) {
+                    downloads.requestAccess()
                 }
                 PermissionRow(symbol: "web.camera", title: "Camera",
                               detail: "A mirror in the notch. Nothing is recorded.", granted: camera) {

@@ -13,7 +13,9 @@ struct ShelfSettings: View {
     @Default(.trayClearAfter) var trayClearAfter
     @Default(.trayExcludedApps) var trayExcludedApps
     @StateObject private var quickShareService = QuickShareService.shared
-    @ObservedObject private var screenshots = ScreenshotWatcher.shared
+    @ObservedObject private var screenshots = FolderWatcher.screenshots
+    @ObservedObject private var downloads = FolderWatcher.downloads
+    @Default(.trayDownloads) var trayDownloads
 
     var body: some View {
         SettingsPage(title: "Tray", symbol: "tray.full.fill",
@@ -27,6 +29,15 @@ struct ShelfSettings: View {
                             .foregroundStyle(screenshots.hasAccess ? .secondary : .primary)
                         Spacer()
                         Button(screenshots.hasAccess ? "Change…" : "Allow Access…") { screenshots.requestAccess() }
+                    }
+                }
+                Defaults.Toggle("Keep finished downloads", key: .trayDownloads)
+                if trayDownloads {
+                    HStack {
+                        Text(downloads.folder.map { "Watching \($0.lastPathComponent)" } ?? "NitNotch needs to see your Downloads folder.")
+                            .foregroundStyle(downloads.hasAccess ? .secondary : .primary)
+                        Spacer()
+                        Button(downloads.hasAccess ? "Change…" : "Allow Access…") { downloads.requestAccess() }
                     }
                 }
                 Defaults.Toggle("Keep what you copy", key: .trayClipboard)

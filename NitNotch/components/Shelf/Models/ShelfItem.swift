@@ -56,6 +56,8 @@ enum TraySource: String, Codable, Sendable {
     case screenshot
     /// Something copied, kept in memory unless the user asks to remember copies.
     case copied
+    /// A finished download, held automatically.
+    case downloaded
 }
 
 @MainActor

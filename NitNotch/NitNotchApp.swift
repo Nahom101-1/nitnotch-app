@@ -312,7 +312,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Metrics.shared.start()
         LicenceStore.shared.start()
         ClipboardWatcher.shared.start()
-        ScreenshotWatcher.shared.start()
+        FolderWatcher.screenshots.start()
+        FolderWatcher.downloads.start()
         GitHubActionsWatcher.shared.start()
         ShelfStateViewModel.shared.startExpiry()
         _ = Updates.shared
