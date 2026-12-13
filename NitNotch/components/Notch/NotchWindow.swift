@@ -2,116 +2,65 @@
 //  NotchWindow.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-10-20.
+//  The borderless panel the notch is drawn in: transparent, above everything, on every
+//  Space, never in ⌘-Tab, and dark whatever the system appearance. On the lock screen it's
+//  handed to SkyLight so it can show there too.
 //
 
 import Cocoa
-import SkyLightWindow
-import Defaults
 import Combine
+import Defaults
+import SkyLightWindow
 
-extension SkyLightOperator {
-    func undelegateWindow(_ window: NSWindow) {
-        typealias F_SLSRemoveWindowsFromSpaces = @convention(c) (Int32, CFArray, CFArray) -> Int32
-        
-        let handler = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight", RTLD_NOW)
-        guard let SLSRemoveWindowsFromSpaces = unsafeBitCast(
-            dlsym(handler, "SLSRemoveWindowsFromSpaces"),
-            to: F_SLSRemoveWindowsFromSpaces?.self
-        ) else {
-            return
+final class NotchWindow: NSPanel {
+    /// The notch never takes the keyboard from the app you're in, except while you type in
+    /// one of its fields (the Tray's search); closing the notch hands it back.
+    static var acceptsKeyboard = false
+
+    private var onLockScreen = false
+    private var recordingSetting: AnyCancellable?
+
+    override init(contentRect: NSRect, styleMask: NSWindow.StyleMask, backing: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: styleMask, backing: backing, defer: flag)
+        isFloatingPanel = true
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        isMovable = false
+        isReleasedWhenClosed = false
+        level = .nitNotch
+        appearance = NSAppearance(named: .darkAqua)
+        collectionBehavior = [.fullScreenAuxiliary, .stationary, .canJoinAllSpaces, .ignoresCycle]
+        // "Hide from screen recordings" in settings
+        recordingSetting = Defaults.publisher(.hideFromScreenRecording).sink { [weak self] change in
+            self?.sharingType = change.newValue ? .none : .readWrite
         }
-        
-        // Remove the window from the SkyLight space
-        _ = SLSRemoveWindowsFromSpaces(
-            connection,
-            [window.windowNumber] as CFArray,
-            [space] as CFArray
-        )
+    }
+
+    override var canBecomeKey: Bool { Self.acceptsKeyboard }
+    override var canBecomeMain: Bool { false }
+
+    func enableSkyLight() {
+        guard !onLockScreen else { return }
+        SkyLightOperator.shared.delegateWindow(self)
+        onLockScreen = true
+    }
+
+    func disableSkyLight() {
+        guard onLockScreen else { return }
+        SkyLightOperator.shared.removeFromLockScreen(self)
+        onLockScreen = false
     }
 }
 
-class NotchWindow: NSPanel {
-    private var isSkyLightEnabled: Bool = false
-    
-    override init(
-        contentRect: NSRect,
-        styleMask: NSWindow.StyleMask,
-        backing: NSWindow.BackingStoreType,
-        defer flag: Bool
-    ) {
-        super.init(
-            contentRect: contentRect,
-            styleMask: styleMask,
-            backing: backing,
-            defer: flag
-        )
-        
-        configureWindow()
-        setupObservers()
+extension SkyLightOperator {
+    /// Takes a window back out of the lock screen's Space.
+    func removeFromLockScreen(_ window: NSWindow) {
+        typealias Remove = @convention(c) (Int32, CFArray, CFArray) -> Int32
+        guard let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight", RTLD_NOW),
+              let symbol = dlsym(skyLight, "SLSRemoveWindowsFromSpaces") else { return }
+        _ = unsafeBitCast(symbol, to: Remove.self)(connection, [window.windowNumber] as CFArray, [space] as CFArray)
     }
-    
-    private func configureWindow() {
-        isFloatingPanel = true
-        isOpaque = false
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
-        backgroundColor = .clear
-        isMovable = false
-        level = .nitNotch
-        hasShadow = false
-        isReleasedWhenClosed = false
-        
-        // Force dark appearance regardless of system setting
-        appearance = NSAppearance(named: .darkAqua)
-        
-        collectionBehavior = [
-            .fullScreenAuxiliary,
-            .stationary,
-            .canJoinAllSpaces,
-            .ignoresCycle,
-        ]
-        
-        // Apply initial sharing type setting
-        updateSharingType()
-    }
-    
-    private func setupObservers() {
-        // Listen for changes to the hideFromScreenRecording setting
-        Defaults.publisher(.hideFromScreenRecording)
-            .sink { [weak self] _ in
-                self?.updateSharingType()
-            }
-            .store(in: &observers)
-    }
-    
-    private func updateSharingType() {
-        if Defaults[.hideFromScreenRecording] {
-            sharingType = .none
-        } else {
-            sharingType = .readWrite
-        }
-    }
-    
-    func enableSkyLight() {
-        if !isSkyLightEnabled {
-            SkyLightOperator.shared.delegateWindow(self)
-            isSkyLightEnabled = true
-        }
-    }
-    
-    func disableSkyLight() {
-        if isSkyLightEnabled {
-            SkyLightOperator.shared.undelegateWindow(self)
-            isSkyLightEnabled = false
-        }
-    }
-    
-    private var observers: Set<AnyCancellable> = []
-    
-    /// The notch never takes the keyboard from the app you're in, except while you're
-    /// typing in one of its fields (the Tray's search); closing the notch hands it back.
-    static var acceptsKeyboard = false
-    override var canBecomeKey: Bool { Self.acceptsKeyboard }
-    override var canBecomeMain: Bool { false }
 }
