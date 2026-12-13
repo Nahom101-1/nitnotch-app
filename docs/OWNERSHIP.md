@@ -7,7 +7,15 @@ the inherited code must be replaced, or every author of the remaining code must 
 relicence. **Talk to a lawyer before changing `LICENSE`.** This file tracks where inherited code
 remains so it can be replaced on purpose, area by area.
 
-## Where it stands (measured 2026-12-13)
+## Progress
+
+- **2026-12-13, music layer replaced** (step 2 below). `MediaControllers/` (all five controllers),
+  `MusicManager`, `PlaybackState`, `AppleScriptHelper` and `MediaChecker` are gone; the new
+  layer is `nit/Playback/` plus a rewritten `managers/MusicManager.swift`. YouTube Music (desktop
+  client) was dropped. By the line-match measure below: **53 % → 46 %** of meaningful lines still
+  match upstream verbatim (it over-counts slightly: generic lines match even when written fresh).
+
+## Where it stood before the rewrites (measured 2026-12-13)
 
 `git blame` on the `independence` branch, which keeps the full history: a line counts as
 inherited if it was last changed in a commit from before the fork (on or before 2026-10-31).
@@ -39,8 +47,8 @@ own and keeps the tests passing.
 1. **Tray internals** (3.4k): a new item model, a store and actions. Most of the behaviour is
    already redefined by the Tray (`nit/Tray`); the old view model mainly feeds the right-click
    menu, drag-out and Quick Look.
-2. **Music sources** (1.8k + `MusicManager` 0.6k): one `MusicSource` protocol, with Now Playing,
-   Spotify and Apple Music implementations; drop YouTube Music if it isn't worth keeping.
+2. ~~**Music sources**~~ **Done 2026-12-13**: `nit/Playback/` (`MusicSource`, `SystemNowPlayingSource`,
+   `ScriptedPlayerSource`, `Lyrics`) and a new `MusicManager`; YouTube Music dropped.
 3. **System managers** (volume, brightness via the helper, battery, webcam, calendar):
    small, well-specified, with straightforward Apple APIs.
 4. **The window and the notch scaffold** (`NitNotchApp`, `ContentView`, `NotchCoordinator`,
@@ -63,3 +71,25 @@ done
 ```
 
 After the `independence` history is retired, keep a copy of it, since the measurement needs it.
+
+On the fresh-history branch (`app-main`), blame can't see upstream. This line-match estimate works
+anywhere the upstream commit's objects exist: it counts current non-trivial lines that appear
+verbatim in upstream.
+
+```sh
+UP=b7611bbf32c627a3427408fc142486900d71a23f
+mkdir -p /tmp/up && git archive $UP | tar -x -C /tmp/up
+python3 - /tmp/up <<'EOF'
+import os, sys
+def lines(root):
+    for d, _, fs in os.walk(root):
+        if 'Tests' in d: continue
+        for f in fs:
+            if f.endswith(('.swift', '.m', '.h', '.metal')):
+                yield [l.strip() for l in open(os.path.join(d, f), errors='ignore')]
+ok = lambda l: len(l) > 12 and not l.startswith(('//', 'import ', '}', '{'))
+up = {l for ls in lines(sys.argv[1]) for l in ls if ok(l)}
+mine = [l for root in ('NitNotch', 'NitNotchHelper') for ls in lines(root) for l in ls if ok(l)]
+print(f"{sum(l in up for l in mine)}/{len(mine)} lines match upstream")
+EOF
+```
