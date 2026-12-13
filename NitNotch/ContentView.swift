@@ -53,7 +53,8 @@ struct ContentView: View {
             topCornerRadius: topCornerRadius,
             bottomCornerRadius: ((vm.notchState == .open) && Defaults[.cornerRadiusScaling])
                 ? cornerRadiusInsets.opened.bottom
-                : cornerRadiusInsets.closed.bottom
+                : cornerRadiusInsets.closed.bottom,
+            floating: vm.notchKind == .pill
         )
     }
 
@@ -116,10 +117,13 @@ struct ContentView: View {
                     .background { CoverWash() }
                     .clipShape(currentNotchShape)
                     .overlay(alignment: .top) {
-                        Rectangle()
-                            .fill(.black)
-                            .frame(height: 1)
-                            .padding(.horizontal, topCornerRadius)
+                        // Seals a notch to the screen's edge; a pill floats free
+                        if vm.notchKind != .pill {
+                            Rectangle()
+                                .fill(.black)
+                                .frame(height: 1)
+                                .padding(.horizontal, topCornerRadius)
+                        }
                     }
                     // Only the open notch casts a shadow; on hover the closed one smudged the menu bar
                     .shadow(
@@ -130,6 +134,8 @@ struct ContentView: View {
                         .bottom,
                         vm.effectiveClosedNotchHeight == 0 ? 10 : 0
                     )
+                    // A pill floats just below the top of the screen, around the camera
+                    .padding(.top, vm.notchKind == .pill ? NotchGeometry.pillInset : 0)
                 
                 mainLayout
                     // Top-aligned: centred, a panel shorter than the frame floated ~13 pt below
@@ -416,6 +422,8 @@ struct ContentView: View {
             }
 
             guard vm.notchState == .closed, !coordinator.sneakPeek.show else { return }
+            // On a Mac with its own Dynamic Island, don't open over Spotlight or Siri
+            if vm.notchKind == .pill, SystemIsland.isBusy() { return }
             if Defaults[.peekOnHover], !vm.isPeeking, let glyph = GlyphResolver.current(vm: vm),
                PeekRow.supports(glyph) {
                 withAnimation(NitMotion.morph) { vm.isPeeking = true }

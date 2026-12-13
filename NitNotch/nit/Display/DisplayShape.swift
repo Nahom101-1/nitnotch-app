@@ -74,3 +74,21 @@ extension Defaults.Keys {
     /// Per display: points added to or taken from the height, -4…4.
     static let notchHeightAdjust = Key<[String: Double]>("notchHeightAdjust", default: [:])
 }
+
+/// macOS's own Dynamic Island (the OLED MacBook Pro) shows Spotlight and Siri at the top of
+/// the screen. There's no API for it; their windows being on screen is the tell. Checked
+/// only when the pointer reaches the notch, never polled.
+enum SystemIsland {
+    private static let owners: Set<String> = ["Spotlight", "Siri"]
+
+    static func isBusy() -> Bool {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return false }
+        return windows.contains { window in
+            guard let owner = window[kCGWindowOwnerName as String] as? String, owners.contains(owner),
+                  let bounds = window[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
+            // A real panel, not a menu bar item
+            return (bounds["Height"] ?? 0) > 40
+        }
+    }
+}

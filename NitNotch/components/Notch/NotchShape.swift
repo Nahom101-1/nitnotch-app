@@ -12,13 +12,18 @@ import SwiftUI
 struct NotchShape: Shape {
     private var topCornerRadius: CGFloat
     private var bottomCornerRadius: CGFloat
+    /// A floating pill (all corners round, not attached to the screen's edge), for Macs
+    /// with a camera cutout instead of a notch.
+    private let floating: Bool
 
     init(
         topCornerRadius: CGFloat? = nil,
-        bottomCornerRadius: CGFloat? = nil
+        bottomCornerRadius: CGFloat? = nil,
+        floating: Bool = false
     ) {
         self.topCornerRadius = topCornerRadius ?? 6
         self.bottomCornerRadius = bottomCornerRadius ?? 14
+        self.floating = floating
     }
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
@@ -39,6 +44,7 @@ struct NotchShape: Shape {
     private let smoothing: CGFloat = 0.72
 
     func path(in rect: CGRect) -> Path {
+        if floating { return pill(in: rect) }
         let top = topCornerRadius
         let bottom = bottomCornerRadius
         var path = Path()
@@ -69,6 +75,15 @@ struct NotchShape: Shape {
                to: CGPoint(x: rect.maxX, y: rect.minY))
         path.closeSubpath()
         return path
+    }
+
+    /// The floating style: a capsule while closed that opens into a panel with large, even
+    /// corners. The radius follows the height, so opening is one continuous morph. The side
+    /// insets match the notch's flares, so content lines up the same in both styles.
+    private func pill(in rect: CGRect) -> Path {
+        let body = rect.insetBy(dx: topCornerRadius, dy: 0)
+        let radius = min(body.height / 2, body.width / 2, max(bottomCornerRadius, 34))
+        return Path(roundedRect: body, cornerRadius: radius, style: .continuous)
     }
 
     /// A cubic corner from `from` to `to` bending around `via`.
