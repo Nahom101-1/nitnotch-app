@@ -66,11 +66,7 @@ struct FocusTimerButton: View {
                                     .stroke(NitTheme.orchid, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                                     .rotationEffect(.degrees(-90))
                             }
-                            .frame(width: 12, height: 12)
-                            Text(Self.clock(focus.remaining(at: timeline.date)))
-                                .font(NitTheme.mono(NitTheme.Size.data))
-                                .monospacedDigit()
-                                .foregroundStyle(ink.secondaryText)
+                            .frame(width: 13, height: 13)
                         }
                     }
                 } else {

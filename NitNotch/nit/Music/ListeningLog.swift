@@ -126,7 +126,7 @@ struct TodayStrip: View {
     @ObservedObject private var music = MusicManager.shared
     @State private var showList = false
 
-    private static let maxDots = 12
+    private static let maxDots = 8
 
     var body: some View {
         let today = log.today
@@ -140,11 +140,6 @@ struct TodayStrip: View {
                         Circle()
                             .fill(Color(hex: track.color))
                             .frame(width: 5, height: 5)
-                    }
-                    if today.count > Self.maxDots {
-                        Text("+\(today.count - Self.maxDots)")
-                            .font(NitTheme.mono(8))
-                            .foregroundStyle(music.ink.secondaryText)
                     }
                 }
                 .padding(.vertical, 4)

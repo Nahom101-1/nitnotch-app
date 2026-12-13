@@ -25,6 +25,13 @@ struct CoverWash: View {
         return min(max(band / vm.notchSize.height, 0.05), 0.4)
     }
 
+    /// Pure black down through the tab row: the open notch should look like it grows out of
+    /// the camera housing, so colour only begins below the header.
+    private var blackUntil: CGFloat {
+        guard vm.notchSize.height > 0 else { return 0.25 }
+        return min(notchBand + 28 / vm.notchSize.height, 0.45)
+    }
+
     /// Full strength on Now Playing; a quieter wash behind the other tabs.
     private var strength: Double { coordinator.currentView == .home ? 1 : 0.5 }
 
@@ -34,12 +41,15 @@ struct CoverWash: View {
             Color.black
             if isActive {
                 ZStack {
+                    // Over the black base: nothing at all through the tab row (it reads as the
+                    // hardware), then an eased fade so no line shows where the colour begins
                     LinearGradient(
                         stops: [
-                            .init(color: .black, location: 0),
-                            .init(color: .black, location: notchBand),
-                            .init(color: palette.background, location: min(notchBand + 0.45, 1)),
-                            .init(color: palette.background, location: 1),
+                            .init(color: .clear, location: 0),
+                            .init(color: .clear, location: blackUntil),
+                            .init(color: palette.background.opacity(0.18), location: blackUntil + (1 - blackUntil) * 0.3),
+                            .init(color: palette.background.opacity(0.55), location: blackUntil + (1 - blackUntil) * 0.65),
+                            .init(color: palette.background.opacity(0.85), location: 1),
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
@@ -50,7 +60,7 @@ struct CoverWash: View {
                             .aspectRatio(contentMode: .fill)
                             .opacity(0.16)
                             .mask(LinearGradient(
-                                stops: [.init(color: .clear, location: notchBand), .init(color: .black, location: 0.7)],
+                                stops: [.init(color: .clear, location: blackUntil + 0.15), .init(color: .black, location: 0.9)],
                                 startPoint: .top, endPoint: .bottom
                             ))
                     }

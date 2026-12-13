@@ -81,6 +81,7 @@ struct NotchBattery: View {
             }
             .padding(.horizontal, NitTheme.Space.xs)
             .frame(height: 26)
+            .fixedSize()
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleButtonStyle())

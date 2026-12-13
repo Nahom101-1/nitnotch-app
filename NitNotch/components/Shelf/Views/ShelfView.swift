@@ -14,8 +14,7 @@ import SwiftUI
 struct ShelfView: View {
     @EnvironmentObject var vm: NotchViewModel
     @StateObject var tvm = ShelfStateViewModel.shared
-    @StateObject var selection = ShelfSelectionModel.shared
-    @StateObject private var quickLookService = QuickLookService()
+    @ObservedObject private var selection = TraySelection.shared
     @ObservedObject private var music = MusicManager.shared
     @State private var filter: TrayFilter = .all
     @State private var search = ""
@@ -40,14 +39,9 @@ struct ShelfView: View {
         .padding(.top, NitTheme.Space.xs)
         .background(WindowReader(window: $window))
         .onDisappear { if searching { endSearch() } }
-        // Bind Quick Look to the selection
-        .onChange(of: selection.selectedIDs) {
-            updateQuickLookSelection()
-        }
         .onChange(of: availableFilters) {
             if !availableFilters.contains(filter) { filter = .all }
         }
-        .quickLookPresenter(using: quickLookService)
     }
 
     // MARK: - Header
@@ -174,9 +168,9 @@ struct ShelfView: View {
         } else {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 10) {
+                    let order = shown.map(\.id)
                     ForEach(shown) { item in
-                        ShelfItemView(item: item)
-                            .environmentObject(quickLookService)
+                        TrayItemView(item: item, order: order)
                             .transition(.opacity.combined(with: .scale(scale: 0.92)))
                     }
                 }
@@ -187,23 +181,13 @@ struct ShelfView: View {
         }
     }
 
-    // MARK: - Drops and Quick Look
+    // MARK: - Drops
 
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
         guard !selection.isDragging else { return false }
         vm.dropEvent = true
         ShelfStateViewModel.shared.load(providers)
         return true
-    }
-
-    private func updateQuickLookSelection() {
-        guard quickLookService.isQuickLookOpen && !selection.selectedIDs.isEmpty else { return }
-        let urls: [URL] = selection.selectedItems(in: tvm.items).compactMap { item in
-            if let fileURL = item.fileURL { return fileURL }
-            if case .link(let url) = item.kind { return url }
-            return nil
-        }
-        if !urls.isEmpty { quickLookService.updateSelection(urls: urls) }
     }
 }
 

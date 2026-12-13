@@ -9,10 +9,9 @@ import Combine
 import Defaults
 import SwiftUI
 
-let defaultImage: NSImage = .init(
-    systemSymbolName: "heart.fill",
-    accessibilityDescription: "Album Art"
-)!
+/// The sleeve before any song: NitNotch's own record, not a stock symbol.
+let defaultImage: NSImage = NSImage(named: "AppMark")
+    ?? NSImage(systemSymbolName: "opticaldisc", accessibilityDescription: "No album art")!
 
 class MusicManager: ObservableObject {
     // MARK: - Properties

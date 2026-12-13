@@ -32,7 +32,7 @@ struct VinylBloomPlayer: View {
             HStack(alignment: .center, spacing: 16) {
                 VinylSleeveView(albumArtNamespace: albumArtNamespace)
                     // The cover style has no record beside the sleeve, so the text gets the room
-                    .frame(width: style.showsRecord ? 176 : 128, height: 128, alignment: .leading)
+                    .frame(width: style.showsRecord ? Self.sleeve * 1.375 : Self.sleeve, height: Self.sleeve, alignment: .leading)
                 VStack(alignment: .leading, spacing: 0) {
                     if showLyrics {
                         LyricsView()
@@ -50,7 +50,7 @@ struct VinylBloomPlayer: View {
                         .transition(.opacity)
                     }
                 }
-                .frame(height: 128)
+                .frame(height: Self.sleeve)
                 .animation(NitTheme.openSpring, value: showLyrics)
             }
             footer
@@ -66,6 +66,9 @@ struct VinylBloomPlayer: View {
         .animation(NitMotion.morph, value: style)
     }
 
+    /// The album sleeve's side; the record peeks out beside it.
+    static let sleeve: CGFloat = 112
+
     /// The gesture hints show for the first few opens, then get out of the way.
     private static let hintOpens = 10
 
@@ -74,8 +77,6 @@ struct VinylBloomPlayer: View {
     private var titleBlock: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(musicManager.songTitle.isEmpty ? "Ready" : musicManager.isPlaying ? "Now spinning" : "Paused")
-                    .nitLabel(palette.accent)
                 // One size for every song; long titles truncate and show in full on hover
                 Text(musicManager.songTitle.isEmpty ? "Nothing playing" : musicManager.songTitle)
                     .font(NitTheme.titleSerif(NitTheme.Size.title))
@@ -88,11 +89,9 @@ struct VinylBloomPlayer: View {
                     .foregroundStyle(palette.secondaryText)
                     .lineLimit(1)
             }
-            Spacer(minLength: 8)
-            PulseBars(isPlaying: musicManager.isPlaying, colors: palette.gradient)
-                .frame(width: 34, height: 30)
-                .padding(.top, 8)
+            Spacer(minLength: 0)
         }
+        .padding(.top, 4)
     }
 
     private var subtitle: String {
@@ -210,30 +209,29 @@ struct VinylBloomPlayer: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            if openCount >= Self.hintOpens, listeningLog {
+                TodayStrip()
+            }
             Button {
                 showLyrics.toggle()
             } label: {
-                Text(showLyrics ? "Player" : "Lyrics")
-                    .nitLabel(showLyrics ? palette.primaryText : palette.secondaryText, size: 8)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .nitGlass(in: Capsule(), tint: showLyrics ? palette.accent.opacity(0.5) : nil,
-                              fallback: palette.surface)
+                Image(systemName: showLyrics ? "music.note" : "quote.bubble")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(showLyrics ? palette.accent : palette.secondaryText)
+                    .frame(width: 24, height: 20)
+                    .contentShape(Rectangle())
             }
+            .help(showLyrics ? "Back to the player" : "Lyrics")
+            .accessibilityLabel(showLyrics ? "Show the player" : "Show lyrics")
             if openCount < Self.hintOpens {
                 Text(hints)
                     .font(NitTheme.mono(9))
                     .foregroundStyle(palette.secondaryText.opacity(0.6))
                     .lineLimit(1)
                     .fixedSize()
-            } else if listeningLog {
-                TodayStrip()
             }
         }
-        .padding(.top, 6)
-        .overlay(alignment: .top) {
-            Rectangle().fill(palette.surface).frame(height: 1)
-        }
+        .padding(.top, 4)
     }
 
     private var hints: String {
@@ -245,8 +243,9 @@ struct VinylBloomPlayer: View {
         if !musicManager.syncedLyrics.isEmpty {
             return musicManager.lyricLine(at: musicManager.estimatedPlaybackPosition(at: date))
         }
+        // No lyrics: the footer stays quiet rather than announcing it
         let trimmed = musicManager.currentLyrics.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "No lyrics found" : trimmed.replacingOccurrences(of: "\n", with: " ")
+        return trimmed.replacingOccurrences(of: "\n", with: " ")
     }
 }
 

@@ -56,16 +56,16 @@ enum TrayActions {
         Metrics.shared.count(.clipsRecopied)
     }
 
-    /// Opens the share menu for the item at the pointer.
-    static func share(_ item: ShelfItem) {
-        let payload: [Any]
-        switch item.kind {
-        case .text(let string): payload = [string]
-        case .link(let url): payload = [url]
-        case .file:
-            guard let url = ShelfStateViewModel.shared.resolveAndUpdateBookmark(for: item) else { return }
-            payload = [url]
+    /// Opens the share menu for the items at the pointer.
+    static func share(_ items: [ShelfItem]) {
+        let payload: [Any] = items.compactMap { item in
+            switch item.kind {
+            case .text(let string): return string
+            case .link(let url): return url
+            case .file: return ShelfStateViewModel.shared.resolveAndUpdateBookmark(for: item)
+            }
         }
+        guard !payload.isEmpty else { return }
         let provider = QuickShareProvider(id: "System Share Menu", imageData: nil, supportsRawText: true)
         Task { await QuickShareService.shared.shareFilesOrText(payload, using: provider, from: nil) }
     }

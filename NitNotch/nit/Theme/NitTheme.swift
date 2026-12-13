@@ -54,7 +54,7 @@ enum NitTheme {
 
     /// The type scale: serif for names, mono for data, system for everything else.
     enum Size {
-        static let title: CGFloat = 26
+        static let title: CGFloat = 23
         static let heading: CGFloat = 17
         static let body: CGFloat = 13
         static let data: CGFloat = 11
