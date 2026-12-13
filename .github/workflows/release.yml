@@ -3,7 +3,7 @@
 # Repository variables (Settings → Secrets and variables → Actions → Variables):
 #   NITNOTCH_POLAR_ORG_ID, NITNOTCH_CHECKOUT_URL, NITNOTCH_PORTAL_URL, NITNOTCH_TELEMETRY_APP_ID,
 #   NITNOTCH_FEEDBACK_URL, NITNOTCH_SPARKLE_PUBLIC_KEY, NITNOTCH_SITE_URL (e.g. https://nitnotch.pages.dev),
-#   CLOUDFLARE_PAGES_PROJECT (e.g. nitnotch), and with a Developer ID: NITNOTCH_SIGN_IDENTITY, NITNOTCH_TEAM_ID
+#   CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets for the website, and with a Developer ID: NITNOTCH_SIGN_IDENTITY, NITNOTCH_TEAM_ID
 # Secrets:
 #   SPARKLE_PRIVATE_KEY (from Sparkle's generate_keys -x), CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
 #   and with a Developer ID: DEVELOPER_ID_P12 (base64), DEVELOPER_ID_P12_PASSWORD,
@@ -86,13 +86,13 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/NitNotch-$VERSION.dmg dist/NitNotch.dmg \
             --title "NitNotch $VERSION" --notes "$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
 
-      - name: Publish the website and downloads
-        if: ${{ vars.CLOUDFLARE_PAGES_PROJECT != '' }}
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy site --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main --commit-dirty=true
+      - name: Publish the website (it links to this release's DMG)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "No Cloudflare token: skipping the website."; exit 0; }
+          npx -y wrangler@4 deploy
 
       - name: Keep the update feed in the repo
         run: |

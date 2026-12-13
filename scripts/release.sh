@@ -6,8 +6,7 @@
 #   scripts/release.sh 1.0.0 ["Release notes in one line"]
 #
 # Other settings files (a beta): NITNOTCH_ENV_FILE=beta.env scripts/release.sh 0.9.0
-# There, NITNOTCH_APPCAST_FILE says which update feed to add to, and NITNOTCH_SKIP_SITE=1
-# leaves the website alone.
+# There, NITNOTCH_APPCAST_FILE says which update feed to add to.
 
 set -euo pipefail
 
@@ -139,15 +138,12 @@ fi
 
 
 # Everything the website serves for this release
-if [ -z "${NITNOTCH_SKIP_SITE:-}" ]; then
-  mkdir -p site/downloads
-  cp "$DMG" "$DIST/NitNotch.dmg" site/downloads/
-  sed -i '' -E "s/version: \"[0-9.]+\"/version: \"$VERSION\"/" site/app.js
-fi
+# The site links to the newest GitHub release; only the version it shows changes
+sed -i '' -E "s/version: \"[0-9.]+\"/version: \"$VERSION\"/" site/app.js
 
 echo
 echo "Built $DMG"
 echo "To publish (after checking the DMG):"
 echo "  gh release create v$VERSION \"$DMG\" \"$DIST/NitNotch.dmg\" --repo $NITNOTCH_GITHUB_REPO --title \"NitNotch $VERSION\" --notes \"$NOTES\""
-echo "  git add site/appcast.xml && git commit -m \"Release $VERSION\" && git push"
-echo "Then update CONFIG.version in site/app.js."
+echo "  git -C \"$(dirname "$APPCAST")\" add \"$(basename "$APPCAST")\" && git -C \"$(dirname "$APPCAST")\" commit -m \"NitNotch $VERSION\" && git -C \"$(dirname "$APPCAST")\" push"
+echo "Then publish the site (it now shows $VERSION): npx wrangler deploy"

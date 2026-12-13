@@ -2,7 +2,7 @@
 
 A release is one command and one push. GitHub Actions does the rest: builds the app, signs it,
 notarises it (with a Developer ID), makes the DMG, signs the update, creates the
-GitHub release and publishes the website with the downloads on Cloudflare Pages.
+GitHub release and publishes the website (a Cloudflare Worker serving `site/`).
 
 ## Every release
 
@@ -25,18 +25,18 @@ Set these once. Values marked *variable* go in GitHub → Settings → Secrets a
 → **Variables**; *secret* goes under **Secrets**. With the GitHub CLI, from the repo folder:
 `gh variable set NAME --body "value"` and `gh secret set NAME < file`.
 
-### 1. Website and downloads (Cloudflare Pages, free)
+### 1. Website (Cloudflare Worker, free)
 
-1. Create a Cloudflare account, then Workers & Pages → Create → Pages → "Direct Upload", with a
-   project named e.g. `nitnotch` (it becomes `https://nitnotch.pages.dev`; add your own domain later).
-2. Create an API token: My Profile → API Tokens → "Edit Cloudflare Workers" template, or a custom
-   token with **Account → Cloudflare Pages → Edit**.
-3. Set:
-   - *secret* `CLOUDFLARE_API_TOKEN`: the token.
-   - *secret* `CLOUDFLARE_ACCOUNT_ID`: shown on the Cloudflare dashboard's right side.
-   - *variable* `CLOUDFLARE_PAGES_PROJECT`: `nitnotch`.
-   - *variable* `NITNOTCH_SITE_URL`: `https://nitnotch.pages.dev`. Installed apps check
-     `<site>/appcast.xml` for updates, so pick this before the first public release.
+The site is `site/`, served as static assets by the Worker in `wrangler.jsonc`, live at
+`https://nitnotch.nahomberhane101.workers.dev` (add your own domain later). Its download buttons
+link to the newest release in `Nahom101-1/nitnotch-releases`, so a release needs no upload here.
+
+- By hand: `npx wrangler deploy` (after `npx wrangler login` once).
+- From CI: create an API token (My Profile → API Tokens → "Edit Cloudflare Workers") and set the
+  *secrets* `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; the Website workflow then deploys
+  on every change to `site/`.
+- *variable* `NITNOTCH_SITE_URL`: the site's address. Paid builds check `<site>/appcast.xml` for
+  updates, so pick the final domain before the first paid release.
 
 ### 2. Automatic updates (Sparkle)
 
