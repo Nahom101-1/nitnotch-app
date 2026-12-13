@@ -39,6 +39,16 @@ final class ClosedLyricsModel: ObservableObject {
             .combineLatest(MusicManager.shared.$isPlaying.removeDuplicates())
             .sink { [weak self] placement, playing in self?.restart(placement: placement, playing: playing) }
             .store(in: &cancellables)
+        // A seek, a new position report or new lyrics: wake now rather than at the planned time.
+        // Received on the next run loop pass, once the properties hold the new values.
+        MusicManager.shared.$elapsedTime.removeDuplicates().map { _ in }
+            .merge(with: MusicManager.shared.$syncedLyrics.map { _ in })
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in
+                guard let self, self.task != nil else { return }
+                self.restart(placement: Defaults[.closedLyrics], playing: MusicManager.shared.isPlaying)
+            }
+            .store(in: &cancellables)
         MusicManager.shared.$syncedLyrics
             .map { lines in Self.widestLine(lines.map(\.text)) }
             .removeDuplicates()
@@ -62,21 +72,49 @@ final class ClosedLyricsModel: ObservableObject {
         return width >= minimumWing ? width : nil
     }
 
+    private var appSwitches: NSObjectProtocol?
+
     private func restart(placement: ClosedLyricsPlacement, playing: Bool) {
         task?.cancel()
+        task = nil
         guard placement != .off, playing else { return }
         task = Task { [weak self] in
-            var tick = 0
+            var nextSpaceCheck = Date.distantPast
             while !Task.isCancelled {
                 guard let self else { return }
                 if !NitRuntime.shared.isDisplayAsleep {
                     self.updateLine()
-                    if tick % 8 == 0 { self.refreshFreeSpace() }
+                    // App switches refresh it straight away (their menus differ); this is the fallback
+                    if Date() >= nextSpaceCheck {
+                        self.refreshFreeSpace()
+                        nextSpaceCheck = Date().addingTimeInterval(10)
+                    }
                 }
-                tick += 1
-                try? await Task.sleep(for: .milliseconds(250))
+                // Sleep until the next line is due instead of polling four times a second
+                let music = MusicManager.shared
+                let wait = Self.secondsUntilNextLine(times: music.syncedLyrics.lazy.map(\.time),
+                                                     position: music.estimatedPlaybackPosition(),
+                                                     rate: music.playbackRate)
+                try? await Task.sleep(for: .seconds(wait))
             }
         }
+        if appSwitches == nil {
+            appSwitches = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.task != nil else { return }
+                    self.refreshFreeSpace()
+                }
+            }
+        }
+    }
+
+    /// Seconds until the next timed line, a little after it so it has begun; at most 2 s so
+    /// seeks and lyrics without timings still catch up quickly.
+    nonisolated static func secondsUntilNextLine(times: some Sequence<Double>, position: Double, rate: Double) -> Double {
+        guard rate > 0, let next = times.first(where: { $0 > position }) else { return 2 }
+        return min(max((next - position) / rate + 0.03, 0.05), 2)
     }
 
     private func updateLine() {

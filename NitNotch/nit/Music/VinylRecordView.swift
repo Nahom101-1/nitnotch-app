@@ -7,28 +7,6 @@
 
 import SwiftUI
 
-/// Integrates the record's angle across frames so pausing decelerates instead of snapping.
-final class VinylSpin {
-    private(set) var angle: Double = 0
-    private var velocity: Double = 0
-    private var lastDate: Date?
-
-    /// Radians per second at 33⅓ rpm.
-    private let targetVelocity = 2 * Double.pi / NitTheme.vinylSecondsPerRevolution
-    /// Seconds for the platter to spin up or wind down (time constant).
-    private let inertia: Double = 0.45
-
-    func advance(to date: Date, playing: Bool) -> Double {
-        defer { lastDate = date }
-        guard let lastDate else { return angle }
-        let dt = min(max(date.timeIntervalSince(lastDate), 0), 0.1)
-        let target = playing ? targetVelocity : 0
-        velocity += (target - velocity) * (1 - exp(-dt / inertia))
-        angle = (angle + velocity * dt).truncatingRemainder(dividingBy: 2 * .pi)
-        return angle
-    }
-}
-
 struct VinylRecordView: View {
     let art: NSImage
     let isPlaying: Bool
@@ -36,37 +14,115 @@ struct VinylRecordView: View {
     var grooves: Int = 14
     /// Vinyl colour; the player tints it toward the cover.
     var tint: Color = Color(white: 0.06)
-    /// The closed-notch record is a few points wide; 30 fps is plenty there.
-    var frameRate: Double = 60
-    @ObservedObject private var runtime = NitRuntime.shared
-
-    @State private var spin = VinylSpin()
-    /// Keeps the timeline running while the platter winds down after a pause.
-    @State private var windingDown = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / frameRate,
-                                paused: (!isPlaying && !windingDown) || runtime.isDisplayAsleep
-                                        || !NitMotion.allowsAmbientMotion)) { timeline in
-            let angle = spin.advance(to: timeline.date, playing: isPlaying)
-            // Only the rotation changes per frame; the face is drawn once and cached
-            RecordFace(art: art, grooves: grooves, tint: tint)
-                .equatable()
-                .drawingGroup()
-                .rotationEffect(.radians(angle))
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .task(id: isPlaying) {
-            guard !isPlaying else { return }
-            windingDown = true
-            try? await Task.sleep(for: .seconds(2.5))
-            if !Task.isCancelled { windingDown = false }
-        }
+        SpinningRecord(face: RecordFace(art: art, grooves: grooves, tint: tint),
+                       spinning: isPlaying && NitMotion.allowsAmbientMotion)
+            .aspectRatio(1, contentMode: .fit)
     }
-
 }
 
-/// The record itself, without rotation. Equatable so the 60 Hz timeline skips its body.
+/// The face is drawn once into a layer and Core Animation turns it, so spinning costs NitNotch
+/// no work per frame (a SwiftUI timeline at 30-60 fps re-laid-out the window every frame).
+private struct SpinningRecord: NSViewRepresentable {
+    let face: RecordFace
+    let spinning: Bool
+
+    func makeNSView(context: Context) -> RecordLayerView { RecordLayerView() }
+
+    func updateNSView(_ view: RecordLayerView, context: Context) {
+        view.face = face
+        view.spinning = spinning
+    }
+}
+
+private final class RecordLayerView: NSView {
+    private let disc = CALayer()
+    private var rendered: (face: RecordFace, side: CGFloat, scale: CGFloat)?
+
+    var face: RecordFace? { didSet { if face != oldValue { needsLayout = true } } }
+    var spinning = false { didSet { if spinning != oldValue { updateSpin() } } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        // Layer-hosting: NitNotch owns this layer tree, AppKit leaves its geometry alone
+        layer = CALayer()
+        wantsLayer = true
+        layer?.addSublayer(disc)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        let side = min(bounds.width, bounds.height)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        disc.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        disc.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        CATransaction.commit()
+        render(side: side)
+    }
+
+    private func render(side: CGFloat) {
+        guard let face, side > 0 else { return }
+        let scale = window?.backingScaleFactor ?? 2
+        if let done = rendered, done.face == face, done.side == side, done.scale == scale { return }
+        let renderer = ImageRenderer(content: face.frame(width: side, height: side))
+        renderer.scale = scale
+        renderer.isOpaque = false
+        guard let image = renderer.cgImage else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        disc.contents = image
+        disc.contentsScale = scale
+        CATransaction.commit()
+        rendered = (face, side, scale)
+    }
+
+    /// The angle the record shows right now, mid-animation included.
+    private var currentAngle: CGFloat {
+        (disc.presentation()?.value(forKeyPath: "transform.rotation.z") as? CGFloat)
+            ?? (disc.value(forKeyPath: "transform.rotation.z") as? CGFloat) ?? 0
+    }
+
+    private func setAngle(_ angle: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        disc.setValue(angle, forKeyPath: "transform.rotation.z")
+        CATransaction.commit()
+    }
+
+    private func updateSpin() {
+        let angle = currentAngle
+        disc.removeAllAnimations()
+        setAngle(angle)
+        let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+        turn.fromValue = angle
+        if spinning {
+            // Negative z is clockwise in an unflipped layer
+            turn.toValue = angle - 2 * .pi
+            turn.duration = NitTheme.vinylSecondsPerRevolution
+            turn.repeatCount = .infinity
+            disc.add(turn, forKey: "spin")
+        } else {
+            // Wind down: a little under a quarter turn, easing out
+            let end = angle - .pi * 0.45
+            turn.toValue = end
+            turn.duration = 1.2
+            turn.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.6, 0.35, 1)
+            setAngle(end)
+            disc.add(turn, forKey: "stop")
+        }
+    }
+}
+
+/// The record itself, without rotation. Equatable so it is redrawn only when it changes.
 private struct RecordFace: View, Equatable {
     let art: NSImage
     let grooves: Int

@@ -148,7 +148,7 @@ enum NowPlayingGlyph {
         @ObservedObject var music = MusicManager.shared
         @Environment(\.notchNamespace) private var namespace
         var body: some View {
-            VinylRecordView(art: music.albumArt, isPlaying: music.isPlaying, grooves: 4, frameRate: 30)
+            VinylRecordView(art: music.albumArt, isPlaying: music.isPlaying, grooves: 4)
                 // The same object as the open sleeve: opening, it travels there
                 .albumArtIdentity(namespace)
         }
@@ -257,7 +257,8 @@ enum FocusTimerGlyph {
     struct Right: View {
         @ObservedObject var focus = FocusTimerManager.shared
         var body: some View {
-            GlyphClock { _ in
+            // The text changes once a second; the 12 fps glyph clock redrew it 12 times for each change
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
                 Text(focus.justFinished ? "done" : WaveformScrubber.timeString(focus.remaining().rounded(.up)))
                     .font(NitTheme.mono(11, medium: true))
                     .foregroundStyle(focus.isPaused ? NitTheme.dim : .white)
