@@ -9,6 +9,7 @@
 //
 
 import AppKit
+import Combine
 import Defaults
 
 /// A hardware media key, from a system-defined event's `data1`.
@@ -68,7 +69,46 @@ final class MediaKeyInterceptor {
     private lazy var click = NSSound(contentsOfFile: "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff",
                                      byReference: true)
 
+    private var settingsWatch: AnyCancellable?
+    private var accessWatch: NSObjectProtocol?
+
     private init() {}
+
+    /// Starts or stops with the "replace the system's overlay" setting, asking for
+    /// Accessibility when it's turned on, and starts once access is granted later.
+    @MainActor
+    func followSettings() {
+        guard settingsWatch == nil else { return }
+        settingsWatch = Defaults.publisher(.hudReplacement, options: []).map(\.newValue)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] on in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if on {
+                        if await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true) {
+                            await self.start()
+                        } else {
+                            Defaults[.hudReplacement] = false
+                        }
+                    } else {
+                        self.stop()
+                    }
+                }
+            }
+        accessWatch = NotificationCenter.default.addObserver(forName: .accessibilityAuthorizationChanged, object: nil,
+                                                             queue: .main) { [weak self] _ in
+            Task { await self?.start() }
+        }
+        // At launch: on only if access is still there
+        Task {
+            guard Defaults[.hudReplacement] else { return }
+            if await XPCHelperClient.shared.isAccessibilityAuthorized() {
+                await start()
+            } else {
+                Defaults[.hudReplacement] = false
+            }
+        }
+    }
 
     func start(promptIfNeeded: Bool = false) async {
         guard tap == nil else { return }
