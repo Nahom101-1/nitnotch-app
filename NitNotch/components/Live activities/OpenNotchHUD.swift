@@ -2,9 +2,8 @@
 //  OpenNotchHUD.swift
 //  NitNotch
 //
-//  Created by Alexander on 2024-11-23.
-//  Restyled for NitNotch: a symbol, a thin draggable level and a mono readout in the
-//  notch's ink, replacing the header controls while it shows.
+//  A level in the open notch's header (volume, brightness, keyboard light, microphone):
+//  a symbol, a thin draggable bar and a readout, in place of the header controls for a moment.
 //
 
 import SwiftUI

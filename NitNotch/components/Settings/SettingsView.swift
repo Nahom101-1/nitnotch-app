@@ -2,8 +2,7 @@
 //  SettingsView.swift
 //  NitNotch
 //
-//  Created by Richard Kunkli on 07/08/2024.
-//  NitNotch: seven pages, everyday settings first, the rest under "More options".
+//  The settings window: a sidebar of pages and the chosen page.
 //
 
 import Defaults

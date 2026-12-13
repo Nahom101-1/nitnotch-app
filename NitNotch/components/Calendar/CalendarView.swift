@@ -2,8 +2,7 @@
 //  CalendarView.swift
 //  NitNotch
 //
-//  Created by Harsh Vardhan  Goswami  on 08/09/24.
-//  Restyled for NitNotch: serif month, mono days and times, in the notch's ink.
+//  The Calendar tab: serif month, mono days and times, in the notch's ink.
 //
 
 import Defaults

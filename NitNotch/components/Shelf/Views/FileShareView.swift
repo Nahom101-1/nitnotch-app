@@ -2,56 +2,31 @@
 //  FileShareView.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-09-24.
+//  The Tray's send target: a dashed tile beside the cards. Drop a card, a file or text on
+//  it to send it, or click it to choose files, with the service chosen in Settings → Tray
+//  (AirDrop by default) or the share menu.
 //
 
-import AppKit
 import Defaults
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct FileShareView: View {
     @EnvironmentObject private var vm: NotchViewModel
-    @StateObject private var quickShare = ShareCenter.shared
-    @Default(.quickShareProvider) var quickShareProvider: String
+    @ObservedObject private var share = ShareCenter.shared
+    @ObservedObject private var music = MusicManager.shared
+    @Default(.quickShareProvider) private var chosen
+    /// The tile's own view, for the share menu to hang from.
+    @State private var anchor: NSView?
+    @State private var sending = false
+    @State private var hovering = false
 
-    @State private var hostView: NSView?
-    @State private var interactionNonce: UUID = .init()
-    @State private var isProcessing = false
-    @State private var isHovering = false
-    
-    private var selectedProvider: ShareTarget {
-        quickShare.availableProviders.first(where: { $0.id == quickShareProvider }) ?? ShareTarget.shareMenu
-    }
+    private var target: ShareTarget { share.target(named: chosen) }
+    private var isAirDrop: Bool { target.id == ShareTarget.airDropID }
 
     var body: some View {
-        dropArea
-            .background(NSViewHost(view: $hostView))
-            .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data, .image], isTargeted: $vm.dropZoneTargeting) { providers in
-                interactionNonce = .init()
-                vm.dropEvent = true
-                Task { await handleDrop(providers) }
-                return true
-            }
-            .onTapGesture {
-                Task {
-                    await handleClick()
-                }
-            }
-    }
-
-    /// What the drop zone is doing, when it's doing something.
-    private var busyLabel: String? {
-        if quickShare.isPickerOpen { return "Choosing…" }
-        if isProcessing { return "Sharing…" }
-        return nil
-    }
-
-    /// A dashed target beside the cards: drop a card or a file on it to send it.
-    private var dropArea: some View {
-        let ink = MusicManager.shared.ink
-        let active = vm.dropZoneTargeting || isHovering
-        return ZStack {
+        let ink = music.ink
+        let active = vm.dropZoneTargeting || hovering
+        ZStack {
             RoundedRectangle(cornerRadius: TrayCard.radius, style: .continuous)
                 .fill(active ? ink.accent.opacity(0.14) : ink.surface.opacity(0.4))
                 .overlay(
@@ -60,55 +35,61 @@ struct FileShareView: View {
                                       style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
                 )
             VStack(spacing: 5) {
-                Image(systemName: busyLabel == nil ? (selectedProvider.id == "AirDrop" ? "dot.radiowaves.up.forward" : "square.and.arrow.up") : "ellipsis")
+                Image(systemName: busyWord == nil ? (isAirDrop ? "dot.radiowaves.up.forward" : "square.and.arrow.up") : "ellipsis")
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(active ? ink.accent : ink.secondaryText)
                     .offset(y: vm.dropZoneTargeting ? 2 : 0)
                     .contentTransition(.symbolEffect(.replace))
-                // While busy the words change; nothing is drawn on top of them
-                Text(busyLabel ?? (selectedProvider.id == "AirDrop" ? "AirDrop" : "Share"))
+                Text(busyWord ?? (isAirDrop ? "AirDrop" : "Share"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(ink.primaryText)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
-                Text(busyLabel == nil ? "drop or click" : "one moment")
+                Text(busyWord == nil ? "drop or click" : "one moment")
                     .font(NitTheme.mono(8))
                     .foregroundStyle(ink.secondaryText)
             }
             .padding(6)
             .animation(NitMotion.quick, value: vm.dropZoneTargeting)
-            .animation(NitMotion.quick, value: busyLabel)
+            .animation(NitMotion.quick, value: busyWord)
         }
+        .background(ViewGrabber(view: $anchor))
         .contentShape(RoundedRectangle(cornerRadius: TrayCard.radius))
-        .onHover { isHovering = $0 }
+        .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: active)
+        .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data, .image], isTargeted: $vm.dropZoneTargeting) { providers in
+            vm.dropEvent = true
+            Task {
+                sending = true
+                await share.shareDroppedFiles(providers, using: target, from: anchor)
+                sending = false
+            }
+            return true
+        }
+        .onTapGesture {
+            Task { await share.showFilePicker(for: target, from: anchor) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isAirDrop ? "AirDrop: drop something here, or choose files" : "Share: drop something here, or choose files")
+        .accessibilityAddTraits(.isButton)
     }
 
-    // MARK: - Actions
-
-    private func handleDrop(_ providers: [NSItemProvider]) async {
-        isProcessing = true
-        defer { isProcessing = false }
-        await quickShare.shareDroppedFiles(providers, using: selectedProvider, from: hostView)
-    }
-    
-    private func handleClick() async {
-        await quickShare.showFilePicker(for: selectedProvider, from: hostView)
+    /// While a file panel is up or a send is starting.
+    private var busyWord: String? {
+        if share.isPickerOpen { return "Choosing…" }
+        return sending ? "Sending…" : nil
     }
 }
 
-// MARK: - Host NSView extractor for anchoring share sheet
-
-private struct NSViewHost: NSViewRepresentable {
+/// Hands back the AppKit view behind a SwiftUI view.
+private struct ViewGrabber: NSViewRepresentable {
     @Binding var view: NSView?
-    
+
     func makeNSView(context: Context) -> NSView {
-        let v = NSView(frame: .zero)
-        DispatchQueue.main.async { self.view = v }
-        return v
+        let made = NSView()
+        DispatchQueue.main.async { view = made }
+        return made
     }
-    
-    func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async { self.view = nsView }
-    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }

@@ -2,64 +2,56 @@
 //  MusicControllerSelectionView.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-06-23.
+//  Onboarding: where the music comes from. Now Playing follows any app; Spotify and
+//  Apple Music can be talked to directly (favourites, volume).
 //
 
-import SwiftUI
 import Defaults
-
+import SwiftUI
 
 struct MusicControllerSelectionView: View {
     let onContinue: () -> Void
+    @State private var choice = Defaults[.mediaController]
 
-    @Default(.mediaController) var mediaController
-    
-    private var availableMediaControllers: [MediaControllerType] {
-        if MusicManager.shared.isNowPlayingDeprecated {
-            return MediaControllerType.allCases.filter { $0 != .nowPlaying }
-        } else {
-            return MediaControllerType.allCases
-        }
+    /// Now Playing only where this macOS lets NitNotch read it.
+    private var sources: [MediaControllerType] {
+        MediaControllerType.allCases.filter { $0 != .nowPlaying || !MusicManager.shared.isNowPlayingDeprecated }
     }
-    
-    @State private var selectedMediaController: MediaControllerType = Defaults[.mediaController]
-    
+
     var body: some View {
-        OnboardingPage(
-            eyebrow: "Music",
-            title: "Where does your music play?",
-            message: "Now Playing follows any app, browsers included. Pick one app to talk to it directly.",
-            action: "Continue",
-            onAction: {
-                mediaController = selectedMediaController
-                NotificationCenter.default.post(name: .mediaControllerChanged, object: nil)
-                onContinue()
-            }
-        ) {
+        OnboardingPage(eyebrow: "Music", title: "Where does your music play?",
+                       message: "Now Playing follows any app, browsers included. Pick one app to talk to it directly.",
+                       action: "Continue") {
+            Defaults[.mediaController] = choice
+            NotificationCenter.default.post(name: .mediaControllerChanged, object: nil)
+            onContinue()
+        } content: {
             VStack(spacing: NitTheme.Space.s) {
-                ForEach(availableMediaControllers) { controller in
-                    ControllerOptionView(controller: controller, isSelected: selectedMediaController == controller)
-                        .onTapGesture { selectedMediaController = controller }
+                ForEach(sources) { source in
+                    SourceRow(source: source, chosen: choice == source)
+                        .onTapGesture { choice = source }
                 }
             }
         }
     }
 }
 
-struct ControllerOptionView: View {
-    let controller: MediaControllerType
-    let isSelected: Bool
+/// One music source: a radio dot, its name and what it does.
+private struct SourceRow: View {
+    let source: MediaControllerType
+    let chosen: Bool
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: NitTheme.Radius.medium, style: .continuous)
         HStack(alignment: .top, spacing: NitTheme.Space.m) {
-            Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+            Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
                 .font(.system(size: 15))
-                .foregroundStyle(isSelected ? NitTheme.coral : NitTheme.moon.opacity(0.35))
+                .foregroundStyle(chosen ? NitTheme.coral : NitTheme.moon.opacity(0.35))
             VStack(alignment: .leading, spacing: 2) {
-                Text(controller.rawValue)
+                Text(source.rawValue)
                     .font(.system(size: NitTheme.Size.body, weight: .semibold))
                     .foregroundStyle(NitTheme.moon)
-                Text(controller.description)
+                Text(source.description)
                     .font(.system(size: 11))
                     .foregroundStyle(NitTheme.moon.opacity(0.55))
                     .fixedSize(horizontal: false, vertical: true)
@@ -67,35 +59,21 @@ struct ControllerOptionView: View {
             Spacer(minLength: 0)
         }
         .padding(NitTheme.Space.m)
-        .background(
-            RoundedRectangle(cornerRadius: NitTheme.Radius.medium, style: .continuous)
-                .fill(Color.white.opacity(isSelected ? 0.08 : 0.04))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: NitTheme.Radius.medium, style: .continuous)
-                .strokeBorder(isSelected ? NitTheme.coral.opacity(0.6) : .clear, lineWidth: 1)
-        )
-        .contentShape(Rectangle())
-        .animation(NitMotion.quick, value: isSelected)
+        .background(shape.fill(Color.white.opacity(chosen ? 0.08 : 0.04)))
+        .overlay(shape.strokeBorder(chosen ? NitTheme.coral.opacity(0.6) : .clear, lineWidth: 1))
+        .contentShape(shape)
+        .animation(NitMotion.quick, value: chosen)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
     }
 }
 
 extension MediaControllerType {
     var description: String {
         switch self {
-        case .nowPlaying:
-            return "Follows whatever is playing, in any app or browser."
-        case .spotify:
-            return "Connects directly to the Spotify app."
-        case .appleMusic:
-            return "Connects directly to the Apple Music app."
+        case .nowPlaying: "Follows whatever is playing, in any app or browser."
+        case .spotify: "Talks to the Spotify app directly."
+        case .appleMusic: "Talks to the Music app directly, favourites included."
         }
     }
-}
-
-#Preview {
-    MusicControllerSelectionView(onContinue: {})
-        .frame(width: 420, height: 600)
-        .background(NitTheme.ink)
-        .preferredColorScheme(.dark)
 }

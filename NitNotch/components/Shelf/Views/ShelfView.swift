@@ -2,10 +2,7 @@
 //  ShelfView.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-09-24.
-//  NitNotch: the Tray. Everything recent in one timeline: screenshots, what you copied,
-//  and files you dropped on the notch. Click a card to copy it, drag it out, hover to
-//  pin, share or remove it.
+//  The Tray tab: filters, search, the cards and the send target.
 //
 
 import AppKit

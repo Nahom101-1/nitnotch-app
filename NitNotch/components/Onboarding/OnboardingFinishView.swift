@@ -2,8 +2,7 @@
 //  OnboardingFinishView.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-06-23.
-//  Rewritten for NitNotch.
+//  The last onboarding page: a few tips, and what NitNotch fitted to this Mac.
 //
 
 import SwiftUI
@@ -24,10 +23,26 @@ struct OnboardingFinishView: View {
                 tip("hand.draw", "Two-finger swipe on the closed notch skips tracks; long-press loves a song.")
                 tip("text.quote", "Lyrics can sit beside or under the notch. Settings → Music.")
                 tip("heart", "Connect Spotify in Settings → Music to save to Liked Songs.")
+                tip(fittedSymbol, fittedText)
                 Button("Open Settings", action: onOpenSettings)
                     .buttonStyle(.link)
                     .padding(.top, NitTheme.Space.xs)
             }
+        }
+    }
+
+    /// What NitNotch drew on this Mac's screen (notch, its own notch, or a floating pill).
+    private var fittedKind: NotchGeometry.Kind { notchGeometry().kind }
+
+    private var fittedSymbol: String {
+        fittedKind == .pill ? "capsule" : "macbook"
+    }
+
+    private var fittedText: String {
+        switch fittedKind {
+        case .hardwareNotch: "NitNotch grows out of your MacBook's notch."
+        case .matchedNotch: "Your screen has no notch, so NitNotch added one. Change it in Settings → Look."
+        case .pill: "On your Mac NitNotch floats as a pill around the camera. Change it in Settings → Look."
         }
     }
 

@@ -2,8 +2,7 @@
 //  OnboardingView.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-06-23.
-//  Rewritten for NitNotch: welcome, music source, permissions in one place, done.
+//  The first-run flow: welcome, the music source, permissions, usage data, done.
 //
 
 import SwiftUI
