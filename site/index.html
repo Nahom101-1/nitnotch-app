@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NitNotch — your music lives in the notch</title>
+  <meta name="description" content="NitNotch turns the notch on your MacBook into a little record player: the song, the cover, the lyrics — plus a shelf for files and your day at a glance. Free for 3 days.">
+  <meta property="og:title" content="NitNotch — your music lives in the notch">
+  <meta property="og:description" content="The notch on your Mac, turned into a little record player. Free for 3 days.">
+  <meta property="og:image" content="img/icon.png">
+  <link rel="icon" href="img/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#"><img src="img/icon.png" alt="" width="28" height="28"> NitNotch</a>
+    <nav>
+      <a href="#features">What it does</a>
+      <a href="#price">Price</a>
+      <a href="#install">How to install</a>
+      <a class="pill" data-link="download" href="#install">Download</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Hero: the notch, animated -->
+    <section class="hero">
+      <p class="eyebrow">For MacBooks with a notch · and any Mac on macOS 14 or later</p>
+      <h1>Your music lives<br><em>in the notch.</em></h1>
+      <p class="lede">NitNotch turns that black cut-out at the top of your screen into a little record player.
+        Move your mouse up — the song, the cover and the lyrics are right there.</p>
+      <div class="cta">
+        <a class="button primary" data-link="download" href="#install">Download free trial</a>
+        <span class="small">Free for 3 days · no card needed · then $4.99 a year</span>
+      </div>
+
+      <div class="screen" aria-label="An animation of NitNotch: the notch opens into a music player">
+        <div class="wallpaper" data-palette="0"></div>
+        <div class="menubar">
+          <span class="apple"></span><span>Finder</span><span>File</span><span>Edit</span><span>View</span>
+          <span class="right">9:41</span>
+        </div>
+        <div class="aura"></div>
+        <div class="notch" data-state="closed">
+          <div class="closed-row">
+            <div class="mini-record"><i></i></div>
+            <div class="pulse"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="player">
+            <div class="sleeve"><div class="cover"></div><div class="vinyl"><i></i></div></div>
+            <div class="meta">
+              <p class="title">Velvet Hours</p>
+              <p class="artist">The Lanterns</p>
+              <p class="lyric">we drove all night with the windows down</p>
+              <div class="progress"><i></i></div>
+              <div class="controls"><span>⏮</span><span class="play">⏸</span><span>⏭</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="lyric-wing">so the city could hear us sing</div>
+        <div class="cursor"></div>
+      </div>
+      <p class="caption">This is what it looks like. Hover over the notch and it opens; move away and it tucks itself back in.</p>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="features">
+      <h2>Small things that make <em>every day</em> nicer.</h2>
+
+      <article class="feature">
+        <div class="demo demo-colors" aria-hidden="true">
+          <div class="mini-notch"><span class="dot"></span></div>
+          <div class="glow"></div>
+        </div>
+        <div>
+          <h3>It takes on the colours of your song</h3>
+          <p>Each album cover paints the notch in its own colours. Change the song, and the glow changes with it.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="demo demo-lyrics" aria-hidden="true">
+          <div class="mini-notch"></div>
+          <div class="lines"><p>I can hear the morning call</p><p>like a song across the hall</p><p>and I'm running to it all</p></div>
+        </div>
+        <div>
+          <h3>Sing along with the lyrics</h3>
+          <p>The words scroll by in time with the music, right next to the notch — even while you work.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="demo demo-shelf" aria-hidden="true">
+          <div class="mini-notch wide"><span class="ticket">photo.jpg</span></div>
+          <div class="file"></div>
+        </div>
+        <div>
+          <h3>A shelf for files on their way somewhere</h3>
+          <p>Drag a photo or document onto the notch to keep it handy. Drag it out again into an email or a folder, or send it with AirDrop.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="demo demo-calendar" aria-hidden="true">
+          <div class="mini-notch wide"><span class="event"><b>10:30</b> Coffee with Sam</span></div>
+        </div>
+        <div>
+          <h3>Your day at a glance</h3>
+          <p>Today's events and reminders, one swipe away. Tick off a reminder without opening another app.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="demo demo-timer" aria-hidden="true">
+          <div class="mini-notch"><span class="ring"></span><span class="time">24:59</span></div>
+        </div>
+        <div>
+          <h3>A focus timer that stays out of the way</h3>
+          <p>Start a 25-minute timer and watch a tiny ring count down beside the notch. A soft chime when it's done.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="demo demo-volume" aria-hidden="true">
+          <div class="mini-notch wide"><span class="speaker">🔈</span><span class="bar"><i></i></span></div>
+        </div>
+        <div>
+          <h3>Volume and brightness, beautifully</h3>
+          <p>Press the volume or brightness keys and the level shows in the notch instead of covering your screen. Your battery is there too.</p>
+        </div>
+      </article>
+
+      <ul class="also">
+        <li><b>Works with</b> Spotify, Apple Music, YouTube Music and music in your browser.</li>
+        <li><b>Private.</b> Your songs, files and calendar never leave your Mac.</li>
+        <li><b>Gentle.</b> Uses almost no battery. Turn down the movement if you prefer things still.</li>
+      </ul>
+    </section>
+
+    <!-- Price -->
+    <section id="price" class="price">
+      <div class="card">
+        <p class="eyebrow">Simple pricing</p>
+        <p class="amount"><span>$4.99</span> a year</p>
+        <p>That's about 40 cents a month. Try everything free for 3 days first — no card needed.</p>
+        <ul>
+          <li>Every feature, on up to 3 Macs</li>
+          <li>All updates, automatically</li>
+          <li>Cancel any time with one click</li>
+        </ul>
+        <div class="cta">
+          <a class="button primary" data-link="download" href="#install">Start free trial</a>
+          <a class="button" data-link="buy" href="#price">Buy now</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install -->
+    <section id="install" class="install">
+      <h2>Install in <em>three steps.</em></h2>
+      <ol class="steps">
+        <li>
+          <div class="art art-download" aria-hidden="true"><span>NitNotch.dmg</span></div>
+          <h3>1. Download</h3>
+          <p>Click the button below. A file called <b>NitNotch.dmg</b> lands in your Downloads.</p>
+        </li>
+        <li>
+          <div class="art art-drag" aria-hidden="true"><img src="img/icon.png" alt=""><span class="arrow"></span><span class="folder">Applications</span></div>
+          <h3>2. Drag it in</h3>
+          <p>Open the file, then drag the NitNotch icon onto the <b>Applications</b> folder.</p>
+        </li>
+        <li>
+          <div class="art art-open" aria-hidden="true"><div class="mini-notch"><span class="dot"></span></div></div>
+          <h3>3. Open it</h3>
+          <p>Open NitNotch from Applications. Play a song and move your mouse to the top of the screen.</p>
+        </li>
+      </ol>
+      <div class="cta center">
+        <a class="button primary big" data-link="download" href="#install">Download NitNotch</a>
+        <span class="small">Version <span data-version>1.0</span> · for macOS 14 Sonoma or later</span>
+      </div>
+
+      <details class="help" id="gatekeeper">
+        <summary>Your Mac says it "can't check" NitNotch?</summary>
+        <p>That's macOS being careful with apps from outside the App Store. It only happens the first time:</p>
+        <ol>
+          <li>Open <b>System Settings</b> (the grey gear in your Dock) and click <b>Privacy &amp; Security</b>.</li>
+          <li>Scroll down until you see <i>"NitNotch was blocked…"</i> and click <b>Open Anyway</b>.</li>
+          <li>Confirm with your password or Touch ID. That's it — it won't ask again.</li>
+        </ol>
+      </details>
+    </section>
+
+    <!-- FAQ -->
+    <section class="faq">
+      <h2>Questions</h2>
+      <details><summary>Does it work if my Mac has no notch?</summary>
+        <p>Yes. On Macs and screens without a notch, NitNotch draws a small black one at the top of the screen and works the same way.</p></details>
+      <details><summary>Which music apps does it work with?</summary>
+        <p>Spotify, Apple Music and YouTube Music, plus most music and video playing in your browser.</p></details>
+      <details><summary>What happens after the 3 free days?</summary>
+        <p>The notch asks you to subscribe. Nothing is charged automatically — you only pay if you choose to, and your settings are kept.</p></details>
+      <details><summary>How do I cancel?</summary>
+        <p>Open NitNotch's settings, go to <b>Licence</b> and click <b>Manage Subscription</b>. One click, no emails back and forth.</p></details>
+      <details><summary>Is my data private?</summary>
+        <p>Your music, files and calendar stay on your Mac. If you agree to it, NitNotch sends an anonymous daily count of which features were used, so we know what to improve. You can turn it off any time.</p></details>
+      <details><summary>Something isn't working</summary>
+        <p>Click the NitNotch icon in the menu bar and choose <b>Send Feedback…</b>. We read every message.</p></details>
+    </section>
+  </main>
+
+  <footer>
+    <p><img src="img/icon.png" alt="" width="20" height="20"> NitNotch</p>
+    <p class="small">NitNotch is open source under the GNU GPL v3 — <a data-link="source" href="#">source code</a>.
+      Payments are handled securely by Polar.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

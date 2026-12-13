@@ -1,0 +1,12 @@
+name = "nitnotch-feedback"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+[vars]
+# The private repo issues are filed in, e.g. "Nahom101-1/nitnotch-feedback"
+GITHUB_REPO = ""
+
+[[kv_namespaces]]
+binding = "LIMITS"
+# Paste the id printed by `npx wrangler kv namespace create LIMITS`
+id = ""

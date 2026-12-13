@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.nahom101.nitnotch.ping</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>nitnotch</string>
+			</array>
+		</dict>
+	</array>
+	<key>NitPolarOrganizationID</key>
+	<string>$(NITNOTCH_POLAR_ORG_ID)</string>
+	<key>NitPolarAPIBase</key>
+	<string>$(NITNOTCH_POLAR_API_BASE)</string>
+	<key>NitCheckoutURL</key>
+	<string>$(NITNOTCH_CHECKOUT_URL)</string>
+	<key>NitCustomerPortalURL</key>
+	<string>$(NITNOTCH_PORTAL_URL)</string>
+	<key>NitFeedbackURL</key>
+	<string>$(NITNOTCH_FEEDBACK_URL)</string>
+	<key>SUFeedURL</key>
+	<string>$(NITNOTCH_APPCAST_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(NITNOTCH_SPARKLE_PUBLIC_KEY)</string>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>NitTelemetryAppID</key>
+	<string>$(NITNOTCH_TELEMETRY_APP_ID)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict/>
+	</array>
+</dict>
+</plist>

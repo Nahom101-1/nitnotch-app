@@ -1,0 +1,53 @@
+//
+//  MigrationTests.swift
+//  NitNotchTests
+//
+
+import XCTest
+@testable import NitNotch
+
+final class MigrationTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private let suite = "nitnotch.tests.migrations.\(UUID().uuidString)"
+
+    override func setUp() {
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    func testOldKeyIsCopiedAndRemoved() {
+        defaults.set(false, forKey: "boringShelf")
+        Migrations.run(defaults, domain: suite, support: nil)
+        XCTAssertEqual(defaults.object(forKey: "showShelf") as? Bool, false)
+        XCTAssertNil(defaults.object(forKey: "boringShelf"))
+    }
+
+    func testNewValueWins() {
+        defaults.set(false, forKey: "boringShelf")
+        defaults.set(true, forKey: "showShelf")
+        Migrations.run(defaults, domain: suite, support: nil)
+        XCTAssertEqual(defaults.object(forKey: "showShelf") as? Bool, true)
+    }
+
+    func testMusicOffBecomesNothing() {
+        defaults.set(false, forKey: "musicLiveActivityEnabled")
+        Migrations.run(defaults, domain: suite, support: nil)
+        XCTAssertEqual(defaults.string(forKey: "closedNowPlaying"), "nothing")
+        XCTAssertEqual(defaults.object(forKey: "musicLiveActivityEnabled") as? Bool, true)
+    }
+
+    func testShelfDirectoryIsCopied() throws {
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let old = support.appendingPathComponent("boringNotch/Shelf")
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        try Data("[]".utf8).write(to: old.appendingPathComponent("items.json"))
+        Migrations.copyShelfDirectory(in: support)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: support.appendingPathComponent("NitNotch/Shelf/items.json").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.appendingPathComponent("items.json").path))
+        try? FileManager.default.removeItem(at: support)
+    }
+}

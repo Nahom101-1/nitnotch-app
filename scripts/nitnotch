@@ -1,0 +1,87 @@
+#!/bin/sh
+# nitnotch: flash a "done" ping in the NitNotch notch.
+#
+#   nitnotch ping TITLE [--status ok|fail|info] [--detail TEXT]
+#   nitnotch run [--title TITLE] -- COMMAND [ARGS...]
+#
+# `run` executes COMMAND, pings ✓ or ✗ with its duration, and exits with its status.
+
+set -u
+
+usage() {
+    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+}
+
+# Percent-encode $1 for a URL query value, byte by byte so UTF-8 survives.
+urlencode() {
+    for h in $(printf '%s' "$1" | od -An -v -tx1); do
+        case $h in
+            # Unreserved: 0-9 A-Z a-z - . _ ~
+            3[0-9]|4[1-9a-f]|5[0-9a]|6[1-9a-f]|7[0-9a]|2d|2e|5f|7e)
+                printf "\\$(printf '%03o' "0x$h")" ;;
+            *) printf '%%%s' "$(printf '%s' "$h" | tr 'a-f' 'A-F')" ;;
+        esac
+    done
+}
+
+send() { # title status detail
+    url="nitnotch://ping?title=$(urlencode "$1")&status=$(urlencode "$2")"
+    [ -n "$3" ] && url="$url&detail=$(urlencode "$3")"
+    # -g keeps NitNotch in the background so the terminal keeps focus
+    open -g "$url"
+}
+
+duration() { # seconds -> 12s / 3m 04s / 1h 02m
+    t=$1
+    if [ "$t" -lt 60 ]; then printf '%ss' "$t"
+    elif [ "$t" -lt 3600 ]; then printf '%dm %02ds' $((t / 60)) $((t % 60))
+    else printf '%dh %02dm' $((t / 3600)) $((t % 3600 / 60))
+    fi
+}
+
+[ $# -ge 1 ] || usage
+cmd=$1
+shift
+
+case $cmd in
+    ping)
+        [ $# -ge 1 ] || usage
+        title=$1
+        shift
+        status=info
+        detail=
+        while [ $# -gt 0 ]; do
+            case $1 in
+                --status) status=${2:-info}; shift 2 ;;
+                --detail) detail=${2:-}; shift 2 ;;
+                *) usage ;;
+            esac
+        done
+        send "$title" "$status" "$detail"
+        ;;
+    run)
+        title=
+        while [ $# -gt 0 ] && [ "$1" != "--" ]; do
+            case $1 in
+                --title) title=${2:-}; shift 2 ;;
+                *) break ;;
+            esac
+        done
+        [ "${1:-}" = "--" ] && shift
+        [ $# -ge 1 ] || usage
+        [ -n "$title" ] || title=$(basename "$1")
+        start=$(date +%s)
+        "$@"
+        code=$?
+        elapsed=$(duration $(($(date +%s) - start)))
+        if [ $code -eq 0 ]; then
+            send "$title" ok "$elapsed"
+        else
+            send "$title" fail "exit $code · $elapsed"
+        fi
+        exit $code
+        ;;
+    -h|--help|help) usage ;;
+    *) usage ;;
+esac
