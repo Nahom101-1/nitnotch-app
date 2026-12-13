@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Builds NitNotch (Release) and installs it to ~/Applications for trying out, in place of
+# any running copy, then launches it in the background.
+#
+#   scripts/install-dev
+#
+# Signed ad hoc *with* the app's entitlements: without them (sandbox, Apple Events…) the
+# app behaves differently and idles at ~10 % CPU, so measurements would be wrong.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DERIVED="${TMPDIR:-/tmp}/nitnotch-dev"
+APP="$HOME/Applications/NitNotch.app"
+cd "$ROOT"
+
+echo "→ Building"
+xcodebuild -project NitNotch.xcodeproj -scheme NitNotch -configuration Release \
+  CODE_SIGNING_ALLOWED=NO -derivedDataPath "$DERIVED" build -quiet
+
+echo "→ Replacing $APP"
+pkill -x NitNotch 2>/dev/null || true
+for _ in 1 2 3 4 5; do pgrep -x NitNotch >/dev/null || break; sleep 1; done
+pkill -9 -x NitNotch 2>/dev/null || true
+mkdir -p "$HOME/Applications"
+rm -rf "$APP"
+cp -R "$DERIVED/Build/Products/Release/NitNotch.app" "$APP"
+codesign --force --deep -s - --entitlements NitNotch/NitNotch.entitlements "$APP"
+
+open -g "$APP"
+echo "Installed and running."

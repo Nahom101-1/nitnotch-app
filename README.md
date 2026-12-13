@@ -41,6 +41,9 @@ xcodebuild -project NitNotch.xcodeproj -scheme NitNotch CODE_SIGNING_ALLOWED=NO 
 xcodebuild test -project NitNotch.xcodeproj -scheme NitNotch -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 ```
 
+To try a build, `scripts/install-dev` installs it to `~/Applications` and launches it. It signs with
+the app's entitlements; a copy without them idles at ~10 % CPU, so measure only builds installed this way.
+
 ### Releasing
 
 `scripts/version bump patch && scripts/version tag "notes" && git push app HEAD:main --follow-tags`
