@@ -100,20 +100,25 @@ final class GitHubActionsWatcher: ObservableObject {
         for repo in Defaults[.githubRepos] {
             do {
                 let runs = try await fetch(repo: repo, token: token)
+                // Turned off or restarted while waiting: this answer belongs to the old watch
+                guard !Task.isCancelled else { return }
                 for run in Self.newlyFinished(runs, known: known, since: since) { announce(run, repo: repo) }
                 for run in runs { known[run.id] = run.isFinished }
                 problem = nil
             } catch {
+                guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else { return }
                 problem = "\(repo): \(Self.describe(error))"
             }
         }
-        lastCheck = Date()
+        if !Task.isCancelled { lastCheck = Date() }
     }
 
     /// Runs to announce: finished now, and either seen running before or started after we began.
     nonisolated static func newlyFinished(_ runs: [WorkflowRun], known: [Int: Bool], since: Date) -> [WorkflowRun] {
         runs.filter { run in
-            guard run.isFinished, run.conclusion != "cancelled", run.conclusion != "skipped" else { return false }
+            // Only clear outcomes: passed, or failed in a way someone should look at
+            guard run.isFinished, ["success", "failure", "timed_out", "startup_failure"].contains(run.conclusion ?? "")
+            else { return false }
             if let wasFinished = known[run.id] { return !wasFinished }
             return run.createdAt >= since
         }

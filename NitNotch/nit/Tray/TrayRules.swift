@@ -90,9 +90,20 @@ enum TrayRules {
         var rest = items
         if let index = rest.firstIndex(where: { $0.identityKey == item.identityKey }) {
             next.pinned = next.pinned || rest[index].pinned
+            // A file you dropped stays a dropped file when you copy it again later
+            if strength(rest[index].source) > strength(next.source) { next.source = rest[index].source }
             rest.remove(at: index)
         }
         return rest + [next]
+    }
+
+    /// Dropped items are kept on purpose; held ones are kept automatically; copies are fleeting.
+    private static func strength(_ source: TraySource) -> Int {
+        switch source {
+        case .dropped: 2
+        case .screenshot, .downloaded: 1
+        case .copied: 0
+        }
     }
 
     /// Unpinned screenshots and copies older than `after`. Dropped files never expire.

@@ -21,6 +21,7 @@ class BatteryStatusViewModel: ObservableObject {
     @Published private(set) var isInitial: Bool = false
     @Published private(set) var timeToFullCharge: Int = 0
     @Published private(set) var statusText: String = ""
+    private var alertsArmed = AlertsArmed()
 
     private let managerBattery = BatteryActivityManager.shared
     private var managerBatteryId: Int?
@@ -65,7 +66,7 @@ class BatteryStatusViewModel: ObservableObject {
             withAnimation {
                 self.levelBattery = level
             }
-            if let alert = Self.levelAlert(from: previous, to: level, pluggedIn: self.isPluggedIn),
+            if let alert = Self.levelAlert(from: previous, to: level, pluggedIn: self.isPluggedIn, armed: &self.alertsArmed),
                Defaults[.showPowerStatusNotifications] {
                 Self.announce(alert)
             }
@@ -148,17 +149,32 @@ enum BatteryLevelAlert: Equatable {
 }
 
 extension BatteryStatusViewModel {
-    /// Crossing 20 % or 10 % on battery, or reaching 100 % while plugged in, once per crossing.
-    nonisolated static func levelAlert(from previous: Float, to current: Float, pluggedIn: Bool) -> BatteryLevelAlert? {
+    /// Which alerts may fire. Each disarms when it fires and re-arms only once the level has
+    /// really moved away, so a battery hovering at 99-100 % or 20 % doesn't repeat itself.
+    struct AlertsArmed: Equatable {
+        var full = true
+        var low: Set<Int> = [10, 20]
+    }
+
+    /// Crossing 20 % or 10 % on battery, or reaching 100 % while plugged in.
+    nonisolated static func levelAlert(from previous: Float, to current: Float, pluggedIn: Bool,
+                                       armed: inout AlertsArmed) -> BatteryLevelAlert? {
+        // Re-arm: full after unplugging or dropping below 95 %; low after climbing 5 points above it
+        if !pluggedIn || current < 95 { armed.full = true }
+        for threshold in [10, 20] where current >= Float(threshold + 5) { armed.low.insert(threshold) }
         // The first reading after launch starts from 0; that's not a crossing
         guard previous > 0 else { return nil }
         if !pluggedIn {
-            for threshold in [10, 20] where previous > Float(threshold) && current <= Float(threshold) {
+            for threshold in [10, 20] where armed.low.contains(threshold)
+                && previous > Float(threshold) && current <= Float(threshold) {
+                armed.low.remove(threshold)
                 return .low(threshold)
             }
             return nil
         }
-        return previous < 100 && current >= 100 ? .full : nil
+        guard armed.full, previous < 100, current >= 100 else { return nil }
+        armed.full = false
+        return .full
     }
 
     @MainActor

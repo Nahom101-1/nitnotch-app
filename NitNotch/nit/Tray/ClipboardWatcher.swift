@@ -38,6 +38,14 @@ final class ClipboardWatcher {
             .combineLatest(Defaults.publisher(.showShelf).map(\.newValue))
             .sink { [weak self] clipboard, tray in self?.setRunning(clipboard && tray) }
             .store(in: &cancellables)
+        // Turning the history off forgets what it kept; changing "remember" rewrites the saved file
+        Defaults.publisher(.trayClipboard).map(\.newValue).dropFirst()
+            .filter { !$0 }
+            .sink { _ in ShelfStateViewModel.shared.forgetCopies() }
+            .store(in: &cancellables)
+        Defaults.publisher(.trayRememberCopies).dropFirst()
+            .sink { _ in ShelfStateViewModel.shared.saveNow() }
+            .store(in: &cancellables)
     }
 
     /// Call right after NitNotch itself writes to the pasteboard, so that copy isn't held again.
@@ -73,35 +81,51 @@ final class ClipboardWatcher {
         let types = (pasteboard.types ?? []).map(\.rawValue)
         guard Self.shouldKeep(types: types, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
                               excluded: Defaults[.trayExcludedApps]) else { return }
-        Task { [weak self] in
-            guard let item = await self?.item(from: pasteboard) else { return }
+        // Read now, in the same moment as the check: the clipboard may change at any time
+        guard let copy = Self.read(pasteboard), pasteboard.changeCount == change else { return }
+        Task {
+            guard let item = await copy.item() else { return }
             ShelfStateViewModel.shared.hold(item)
         }
     }
 
-    /// The copy as a Tray item: files copied in Finder, a link, text, or an image.
-    private func item(from pasteboard: NSPasteboard) async -> ShelfItem? {
-        if let urls = pasteboard.readObjects(forClasses: [NSURL.self],
-                                             options: [.urlReadingFileURLsOnly: true]) as? [URL],
+    /// What was copied, read off the pasteboard in one go.
+    enum Copy {
+        case file(URL), link(URL), text(String), image(Data)
+
+        /// As a Tray item; an image becomes a PNG file so it can be dragged out.
+        @MainActor
+        func item() async -> ShelfItem? {
+            switch self {
+            case .file(let url):
+                // A copied file the sandbox won't let us reach is skipped, not kept as its name
+                guard let bookmark = try? Bookmark(url: url) else { return nil }
+                return ShelfItem(kind: .file(bookmark: bookmark.data), source: .copied)
+            case .link(let url):
+                return ShelfItem(kind: .link(url: url), source: .copied)
+            case .text(let text):
+                return ShelfItem(kind: .text(string: text), source: .copied)
+            case .image(let png):
+                guard let file = await TemporaryFileStorageService.shared.createTempFile(for: .data(png, suggestedName: "Copied image.png")),
+                      let bookmark = try? Bookmark(url: file) else { return nil }
+                return ShelfItem(kind: .file(bookmark: bookmark.data), isTemporary: true, source: .copied)
+            }
+        }
+    }
+
+    /// Files copied in Finder, a link, text, or an image with no text.
+    static func read(_ pasteboard: NSPasteboard) -> Copy? {
+        if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
            let url = urls.first {
-            // A copied file the sandbox won't let us reach is skipped, not kept as its name
-            guard let bookmark = try? Bookmark(url: url) else { return nil }
-            return ShelfItem(kind: .file(bookmark: bookmark.data), source: .copied)
+            return .file(url)
         }
         let string = pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let url = URL(string: string), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
            !string.contains(where: \.isWhitespace) {
-            return ShelfItem(kind: .link(url: url), source: .copied)
+            return .link(url)
         }
-        if !string.isEmpty {
-            return ShelfItem(kind: .text(string: String(string.prefix(Self.maxTextLength))), source: .copied)
-        }
-        // An image with no text: keep it as a PNG so it can be dragged out like a file
-        if let image = NSImage(pasteboard: pasteboard), let png = image.pngData,
-           let file = await TemporaryFileStorageService.shared.createTempFile(for: .data(png, suggestedName: "Copied image.png")),
-           let bookmark = try? Bookmark(url: file) {
-            return ShelfItem(kind: .file(bookmark: bookmark.data), isTemporary: true, source: .copied)
-        }
+        if !string.isEmpty { return .text(String(string.prefix(maxTextLength))) }
+        if let image = NSImage(pasteboard: pasteboard), let png = image.pngData { return .image(png) }
         return nil
     }
 }

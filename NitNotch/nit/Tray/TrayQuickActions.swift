@@ -70,19 +70,17 @@ enum TrayQuickAction: String, CaseIterable, Identifiable {
     /// Text in the picture, top to bottom, recognised on this Mac.
     nonisolated static func recognizeText(in image: CGImage) async -> String {
         await withCheckedContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, _ in
-                let lines = (request.results as? [VNRecognizedTextObservation] ?? [])
-                    .compactMap { $0.topCandidates(1).first?.string }
-                continuation.resume(returning: lines.joined(separator: "\n"))
-            }
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
             DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try VNImageRequestHandler(cgImage: image).perform([request])
-                } catch {
+                // Results are read after perform returns, so the continuation resumes exactly once
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = true
+                guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else {
                     continuation.resume(returning: "")
+                    return
                 }
+                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                continuation.resume(returning: lines.joined(separator: "\n"))
             }
         }
     }

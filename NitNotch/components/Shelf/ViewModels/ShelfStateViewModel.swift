@@ -59,6 +59,17 @@ final class ShelfStateViewModel: ObservableObject {
 
     // MARK: - Tray
 
+    /// Clipboard history switched off: drop the unpinned copies it kept.
+    func forgetCopies() {
+        items.filter { $0.source == .copied && !$0.pinned }.forEach { $0.cleanupStoredData() }
+        items.removeAll { $0.source == .copied && !$0.pinned }
+    }
+
+    /// Writes the Tray again, e.g. after "remember copies" changes what's kept on disk.
+    func saveNow() {
+        ShelfPersistenceService.shared.save(TrayRules.persisted(items, rememberCopies: Defaults[.trayRememberCopies]))
+    }
+
     /// "Clear": everything except what's pinned.
     func clearUnpinned() {
         items.filter { !$0.pinned }.forEach { $0.cleanupStoredData() }

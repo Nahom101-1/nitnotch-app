@@ -22,6 +22,7 @@ struct ShelfView: View {
     @State private var searching = false
     @State private var window: NSWindow?
     @FocusState private var searchFocused: Bool
+    @State private var previousApp: NSRunningApplication?
 
     var body: some View {
         VStack(alignment: .leading, spacing: NitTheme.Space.s) {
@@ -123,6 +124,7 @@ struct ShelfView: View {
     }
 
     private func beginSearch() {
+        previousApp = NSWorkspace.shared.frontmostApplication
         NotchWindow.acceptsKeyboard = true
         searching = true
         window?.makeKey()
@@ -134,7 +136,12 @@ struct ShelfView: View {
         searching = false
         searchFocused = false
         NotchWindow.acceptsKeyboard = false
-        window?.resignKey()
+        // resignKey alone leaves the panel key; give the keyboard back to where it was
+        if window?.isKeyWindow == true {
+            window?.orderFront(nil)
+            previousApp?.activate()
+        }
+        previousApp = nil
     }
 
     // MARK: - Cards

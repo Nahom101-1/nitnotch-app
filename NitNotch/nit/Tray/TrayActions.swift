@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import UniformTypeIdentifiers
 
 @MainActor
 enum TrayActions {
@@ -16,6 +17,12 @@ enum TrayActions {
     /// files, links as links, text as text.
     static func copy(_ item: ShelfItem) {
         let pasteboard = NSPasteboard.general
+        // Find the file before touching the clipboard: a moved file must not wipe it
+        var fileURL: URL?
+        if case .file = item.kind {
+            guard let url = ShelfStateViewModel.shared.resolveAndUpdateBookmark(for: item) else { return }
+            fileURL = url
+        }
         accessing.forEach { $0.stopAccessingSecurityScopedResource() }
         accessing = []
         pasteboard.clearContents()
@@ -26,10 +33,14 @@ enum TrayActions {
             pasteboard.writeObjects([url as NSURL])
             pasteboard.setString(url.absoluteString, forType: .string)
         case .file:
-            guard let url = ShelfStateViewModel.shared.resolveAndUpdateBookmark(for: item) else { return }
+            guard let url = fileURL else { return }
             if url.startAccessingSecurityScopedResource() { accessing = [url] }
             var objects: [NSPasteboardWriting] = [url as NSURL]
-            if let image = NSImage(contentsOf: url) { objects.insert(image, at: 0) }
+            // Pictures paste as pictures in chats; PDFs and documents stay files
+            if let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
+               !type.conforms(to: .pdf), let image = NSImage(contentsOf: url) {
+                objects.insert(image, at: 0)
+            }
             pasteboard.writeObjects(objects)
         }
         ClipboardWatcher.shared.noteOwnCopy()

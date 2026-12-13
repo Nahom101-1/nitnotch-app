@@ -21,7 +21,8 @@ final class UpcomingEvents {
     static let shared = UpcomingEvents()
 
     private let service = CalendarService()
-    private var announced: Set<String> = []
+    /// Announced events and when they start; forgotten an hour after they began.
+    private var announced: [String: Date] = [:]
     private var task: Task<Void, Never>?
 
     private init() {}
@@ -42,12 +43,12 @@ final class UpcomingEvents {
         let now = Date()
         let calendars = Array(CalendarManager.shared.selectedCalendarIDs)
         let events = await service.events(from: now, to: now.addingTimeInterval(TimeInterval(lead * 60 + 60)), calendars: calendars)
-        for event in Self.due(events, now: now, leadMinutes: lead, announced: announced) {
-            announced.insert(Self.key(event))
+        for event in Self.due(events, now: now, leadMinutes: lead, announced: Set(announced.keys)) {
+            announced[Self.key(event)] = event.start
             announce(event, now: now)
         }
-        // Forget yesterday's events so the set stays small
-        if announced.count > 200 { announced.removeAll() }
+        // Past events can't come up again; forgetting them keeps this small without repeats
+        announced = announced.filter { now.timeIntervalSince($0.value) < 3600 }
     }
 
     nonisolated static func key(_ event: EventModel) -> String { "\(event.id)@\(event.start.timeIntervalSince1970)" }
@@ -75,6 +76,5 @@ final class UpcomingEvents {
                                link: meeting?.url ?? event.calendarAppURL(),
                                duration: min(max(until + 60, 20), 600),
                                tag: "event-\(event.id)", badge: meeting == nil ? "Soon" : "Join")
-        Metrics.shared.count(.meetingsJoined)
     }
 }

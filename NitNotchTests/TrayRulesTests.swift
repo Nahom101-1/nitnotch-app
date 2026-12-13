@@ -69,4 +69,10 @@ final class TrayRulesTests: XCTestCase {
         XCTAssertEqual(TrayRules.ordered(items, filter: .all, search: "GIT").map(\.displayName), ["git push"])
         XCTAssertTrue(TrayRules.ordered(items, filter: .all, search: "nothing").isEmpty)
     }
+
+    func testCopyingADroppedItemKeepsItDropped() {
+        let dropped = text("notes", .dropped, ago: 600)
+        let result = TrayRules.inserting(text("notes", .copied), into: [dropped])
+        XCTAssertEqual(result.map(\.source), [.dropped], "it stays until removed, not cleared as a copy")
+    }
 }
