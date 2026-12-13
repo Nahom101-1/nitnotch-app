@@ -7,7 +7,8 @@
 //  green light means exactly "the mirror is open".
 //
 
-import AVFoundation
+// The session starts and stops on its own queue, as Apple documents; it predates Sendable
+@preconcurrency import AVFoundation
 import AppKit
 
 @MainActor

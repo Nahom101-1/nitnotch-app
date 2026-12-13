@@ -188,11 +188,11 @@ private struct TrayItemSource: NSViewRepresentable {
 
         override func rightMouseDown(with event: NSEvent) {
             guard let item else { return }
-            let targets = MainActor.assumeIsolated {
+            MainActor.assumeIsolated {
                 if !TraySelection.shared.isSelected(item.id) { TraySelection.shared.select(item.id) }
-                return TraySelection.shared.targets(for: item, in: ShelfStateViewModel.shared.items)
+                let targets = TraySelection.shared.targets(for: item, in: ShelfStateViewModel.shared.items)
+                NSMenu.popUpContextMenu(TrayMenu.build(for: targets), with: event, for: self)
             }
-            NSMenu.popUpContextMenu(MainActor.assumeIsolated { TrayMenu.build(for: targets) }, with: event, for: self)
         }
 
         override func mouseDragged(with event: NSEvent) {
