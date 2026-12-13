@@ -1,9 +1,10 @@
 name: CI
 
+# Pull requests and on request only: macOS runners use a private repo's free Actions
+# minutes about ten times faster, and releases build on their own when tagged.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build-and-test:

@@ -81,7 +81,8 @@ update. With it:
 
 ## What each workflow does
 
-- **CI** (`.github/workflows/ci.yml`): builds and runs the tests on every push to `main` and on pull requests.
+- **CI** (`.github/workflows/ci.yml`): builds and runs the tests on pull requests, or on request
+  (Actions → CI → Run workflow). Not on every push: on a private repo macOS minutes count ten times.
 - **Release** (`release.yml`): runs on a `vX.Y.Z` tag. It checks the tag matches the project version,
   builds with `scripts/release.sh`, creates the GitHub release (DMG, a fixed-name `NitNotch.dmg`, and the
   source zip), deploys `site/` with the downloads to Cloudflare Pages, and commits the new `appcast.xml`.
