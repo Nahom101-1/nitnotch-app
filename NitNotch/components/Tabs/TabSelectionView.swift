@@ -41,7 +41,9 @@ struct TabSelectionView: View {
                 .foregroundStyle(selected ? ink.primaryText : ink.secondaryText)
                 .background {
                     if selected {
-                        Capsule().fill(ink.surface).matchedGeometryEffect(id: "pill", in: pill)
+                        Capsule().fill(ink.surface)
+                            .overlay(Capsule().strokeBorder(nitGlassEdge, lineWidth: 0.8))
+                            .matchedGeometryEffect(id: "pill", in: pill)
                     }
                 }
             }

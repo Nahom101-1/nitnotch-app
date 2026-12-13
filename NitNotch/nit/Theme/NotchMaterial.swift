@@ -87,10 +87,12 @@ struct NotchGlass: View {
         let top = solidUntil == nil ? min(1, look.darkening * 1.6) : 1
         var stops: [Gradient.Stop] = []
         if start > 0 { stops.append(.init(color: .black.opacity(top), location: 0)) }
-        for step in 0...8 {
-            let u = Double(step) / 8
-            // Clears quickly under the black band, then lingers nearly clear to the bottom
-            let level = bottom + (top - bottom) * pow(1 - u, 4)
+        for step in 0...20 {
+            let u = Double(step) / 20
+            // Leaves the black and arrives at the bottom level with no slope (a kink in the
+            // fade shows as a line), clearing over the first 70 % of the way
+            let t = min(u / 0.7, 1)
+            let level = bottom + (top - bottom) * (1 - t * t * t * (t * (t * 6 - 15) + 10))
             stops.append(.init(color: .black.opacity(level), location: start + (1 - start) * Double(u)))
         }
         return stops

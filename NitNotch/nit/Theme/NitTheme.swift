@@ -134,15 +134,23 @@ enum NitGlass {
     @MainActor static var flat = false
 }
 
+/// Light catching a glass control's top edge, fading round its sides.
+let nitGlassEdge = LinearGradient(
+    stops: [.init(color: .white.opacity(0.45), location: 0), .init(color: .white.opacity(0.08), location: 0.45),
+            .init(color: .white.opacity(0.04), location: 0.7), .init(color: .white.opacity(0.18), location: 1)],
+    startPoint: .top, endPoint: .bottom)
+
 extension View {
-    /// Liquid Glass on macOS 26 and later; `fallback` painted flat before that.
-    /// Glass over plain black reads as grey, so keep it to surfaces over the cover wash.
+    /// Liquid Glass on macOS 26 and later; `fallback` painted flat before that. A light
+    /// edge on top: over the notch's black band the glass has nothing to refract, and the
+    /// edge is what still says "glass" there.
     @ViewBuilder
     func nitGlass<S: Shape>(in shape: S, tint: Color? = nil, fallback: Color = .clear) -> some View {
         if NitGlass.flat {
             background(shape.fill(tint?.opacity(0.6) ?? (fallback == .clear ? Color.white.opacity(0.13) : fallback)))
         } else if #available(macOS 26.0, *) {
             glassEffect(.regular.tint(tint).interactive(), in: shape)
+                .overlay(shape.stroke(nitGlassEdge, lineWidth: 0.8).allowsHitTesting(false))
         } else {
             background(shape.fill(fallback))
         }
