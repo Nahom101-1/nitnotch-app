@@ -69,9 +69,7 @@ final class GitHubActionsWatcher: ObservableObject {
     func start() {
         // Only touch the Keychain if the feature was ever turned on
         if Defaults[.githubAlerts] { loadToken() }
-        Defaults.publisher(.githubAlerts).map(\.newValue)
-            .combineLatest(Defaults.publisher(.githubRepos).map(\.newValue))
-            .sink { [weak self] _, _ in self?.restart() }
+        Defaults.watch(.githubAlerts, .githubRepos) { [weak self] in self?.restart() }
             .store(in: &cancellables)
     }
 

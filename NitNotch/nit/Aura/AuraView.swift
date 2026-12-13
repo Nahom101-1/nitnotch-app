@@ -19,15 +19,16 @@ struct AuraView: View {
 
     var body: some View {
         let style = currentStyle
-        // A slow ±6 % pulse reads the same at 15 fps, at half the cost of a full-window redraw
-        TimelineView(.animation(minimumInterval: 1.0 / 15,
-                                paused: !(style?.pulses ?? false) || runtime.isDisplayAsleep
-                                        || !NitMotion.allowsAmbientMotion)) { timeline in
-            GeometryReader { geo in
-                if let style {
-                    bloom(style, in: geo.size, pulse: pulse(at: timeline.date, enabled: style.pulses))
-                        .transition(.opacity)
+        GeometryReader { geo in
+            if let style {
+                // Drawn once; the beat is a Core Animation opacity pulse on its layer, which the
+                // render server runs without waking NitNotch (redrawing at 15 fps cost ~7% CPU)
+                LayerPulse(pulsing: style.pulses && !runtime.isDisplayAsleep && NitMotion.allowsAmbientMotion,
+                           low: style.opacity / (style.opacity + NitTheme.auraPulseAmount),
+                           period: 60 / NitTheme.auraBeatsPerMinute) {
+                    bloom(style, in: geo.size, opacity: min(style.opacity + NitTheme.auraPulseAmount, 1))
                 }
+                .transition(.opacity)
             }
         }
         .animation(NitTheme.openSpring, value: style)
@@ -61,15 +62,9 @@ struct AuraView: View {
         return Style(colors: colors, spread: 0.9, opacity: musicManager.isPlaying ? 0.5 : 0.2, pulses: musicManager.isPlaying)
     }
 
-    private func pulse(at date: Date, enabled: Bool) -> Double {
-        guard enabled else { return 0 }
-        let phase = date.timeIntervalSinceReferenceDate * NitTheme.auraBeatsPerMinute / 60 * 2 * .pi
-        return NitTheme.auraPulseAmount * (0.5 + 0.5 * sin(phase))
-    }
-
     // MARK: - Drawing
 
-    private func bloom(_ style: Style, in size: CGSize, pulse: Double) -> some View {
+    private func bloom(_ style: Style, in size: CGSize, opacity: Double) -> some View {
         let notchWidth = max(vm.notchSize.width, 180)
         let notchBottom = vm.notchSize.height
         let c0 = style.colors[safe: 0] ?? NitTheme.coral
@@ -91,7 +86,7 @@ struct AuraView: View {
             glow(c1, width: lobeWidth, height: lobeHeight, at: CGPoint(x: size.width / 2 - lobeOffset, y: centerY * 0.8))
             glow(c2, width: lobeWidth, height: lobeHeight, at: CGPoint(x: size.width / 2 + lobeOffset, y: centerY * 0.8))
         }
-        .opacity(min(style.opacity + pulse, 1))
+        .opacity(opacity)
         .frame(width: size.width, height: size.height)
     }
 
@@ -105,3 +100,38 @@ struct AuraView: View {
             .position(center)
     }
 }
+
+/// Hosts SwiftUI content in a layer whose opacity Core Animation pulses between `low` and 1.
+/// The animation runs in the render server: no redraws, no main-thread work per frame.
+private struct LayerPulse<Content: View>: NSViewRepresentable {
+    let pulsing: Bool
+    let low: Double
+    let period: Double
+    @ViewBuilder let content: () -> Content
+
+    func makeNSView(context: Context) -> NSHostingView<Content> {
+        let view = NSHostingView(rootView: content())
+        view.wantsLayer = true
+        return view
+    }
+
+    func updateNSView(_ view: NSHostingView<Content>, context: Context) {
+        view.rootView = content()
+        guard let layer = view.layer else { return }
+        let key = "nitnotch.pulse"
+        if pulsing {
+            guard layer.animation(forKey: key) == nil else { return }
+            let pulse = CABasicAnimation(keyPath: "opacity")
+            pulse.fromValue = low
+            pulse.toValue = 1
+            pulse.duration = period / 2
+            pulse.autoreverses = true
+            pulse.repeatCount = .infinity
+            pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            layer.add(pulse, forKey: key)
+        } else {
+            layer.removeAnimation(forKey: key)
+        }
+    }
+}
+

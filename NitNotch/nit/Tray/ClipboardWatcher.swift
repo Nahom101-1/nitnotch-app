@@ -12,6 +12,7 @@
 import AppKit
 import Combine
 import Defaults
+import os
 
 @MainActor
 final class ClipboardWatcher {
@@ -26,6 +27,7 @@ final class ClipboardWatcher {
     ]
     private static let maxTextLength = 10_000
 
+    private static let log = Logger(subsystem: "com.nahom101.nitnotch", category: "Clipboard")
     private var lastChange = NSPasteboard.general.changeCount
     private var ownChange: Int?
     private var task: Task<Void, Never>?
@@ -34,10 +36,10 @@ final class ClipboardWatcher {
     private init() {}
 
     func start() {
-        Defaults.publisher(.trayClipboard).map(\.newValue)
-            .combineLatest(Defaults.publisher(.showShelf).map(\.newValue))
-            .sink { [weak self] clipboard, tray in self?.setRunning(clipboard && tray) }
-            .store(in: &cancellables)
+        Defaults.watch(.trayClipboard, .showShelf) { [weak self] in
+            self?.setRunning(Defaults[.trayClipboard] && Defaults[.showShelf])
+        }
+        .store(in: &cancellables)
         // Turning the history off forgets what it kept; changing "remember" rewrites the saved file
         Defaults.publisher(.trayClipboard).map(\.newValue).dropFirst()
             .filter { !$0 }
@@ -61,6 +63,7 @@ final class ClipboardWatcher {
 
     private func setRunning(_ on: Bool) {
         task?.cancel()
+        Self.log.notice("Clipboard history \(on ? "on" : "off", privacy: .public)")
         guard on else { return }
         // Only what's copied from now on
         lastChange = NSPasteboard.general.changeCount
@@ -80,12 +83,22 @@ final class ClipboardWatcher {
         guard change != ownChange else { return }
         let types = (pasteboard.types ?? []).map(\.rawValue)
         guard Self.shouldKeep(types: types, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-                              excluded: Defaults[.trayExcludedApps]) else { return }
+                              excluded: Defaults[.trayExcludedApps]) else {
+            Self.log.debug("Copy skipped: private or from an excluded app")
+            return
+        }
         // Read now, in the same moment as the check: the clipboard may change at any time
-        guard let copy = Self.read(pasteboard), pasteboard.changeCount == change else { return }
+        guard let copy = Self.read(pasteboard), pasteboard.changeCount == change else {
+            Self.log.debug("Copy not readable (types: \(types.joined(separator: ","), privacy: .public))")
+            return
+        }
         Task {
-            guard let item = await copy.item() else { return }
+            guard let item = await copy.item() else {
+                Self.log.debug("Copy couldn't become a Tray item")
+                return
+            }
             ShelfStateViewModel.shared.hold(item)
+            Self.log.debug("Held a copy in the Tray")
         }
     }
 

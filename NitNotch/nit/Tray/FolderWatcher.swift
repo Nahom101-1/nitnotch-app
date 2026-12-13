@@ -50,13 +50,11 @@ final class FolderWatcher: ObservableObject {
     }
 
     func start() {
-        Defaults.publisher(enabledKey).map(\.newValue)
-            .combineLatest(Defaults.publisher(.showShelf).map(\.newValue),
-                           Defaults.publisher(bookmarkKey).map(\.newValue))
-            .sink { [weak self] enabled, tray, bookmark in
-                self?.setRunning(enabled && tray, bookmark: bookmark)
-            }
-            .store(in: &cancellables)
+        Defaults.watch(enabledKey, .showShelf, bookmarkKey) { [weak self] in
+            guard let self else { return }
+            setRunning(Defaults[enabledKey] && Defaults[.showShelf], bookmark: Defaults[bookmarkKey])
+        }
+        .store(in: &cancellables)
     }
 
     /// Asks the user to confirm the folder, which grants NitNotch access to it.
