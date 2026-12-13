@@ -253,6 +253,17 @@ p { margin: 0; }
 .demo-calendar .event b { color: var(--mint); font-weight: 500; margin-right: 1cqw; }
 @keyframes slide { 0%, 12% { opacity: 0; translate: 0 -2cqw; } 22%, 85% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
 
+/* agent */
+.demo-agent .agent { font-size: 3cqw; margin: 0 auto; white-space: nowrap; color: var(--moon-dim); animation: slide 5s infinite; }
+.demo-agent .agent b { color: #6fa8ff; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 3.6cqw; margin-right: .6cqw; }
+.demo-agent .term {
+  position: absolute; left: 10%; right: 10%; bottom: 10%; height: 38%; border-radius: 2cqw;
+  background: #0d0c12; border: 1px solid var(--moon-faint); padding: 3cqw 4cqw;
+  font: 3.2cqw/1.4 var(--mono); color: var(--moon-dim);
+}
+.cursor-blink { animation: blink 1s steps(1) infinite; color: var(--moon); }
+@keyframes blink { 50% { opacity: 0; } }
+
 /* timer */
 .demo-timer .ring { width: 5cqw; height: 5cqw; border-radius: 50%; background: conic-gradient(var(--orchid) var(--p, 75%), rgba(255,255,255,.12) 0); animation: ring 8s linear infinite; }
 @property --p { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
@@ -324,3 +335,5 @@ footer img { border-radius: 5px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+.feature p.eyebrow { color: var(--coral); font-size: 12px; margin-bottom: 14px; }
