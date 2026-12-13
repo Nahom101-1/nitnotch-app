@@ -77,7 +77,6 @@ struct VinylBloomPlayer: View {
         switch Defaults[.mediaController] {
         case .spotify: ("Spotify", "com.spotify.client")
         case .appleMusic: ("Music", "com.apple.Music")
-        case .youtubeMusic: ("YouTube Music", "com.github.th-ch.youtube-music")
         case .nowPlaying:
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.spotify.client") != nil
                 ? ("Spotify", "com.spotify.client") : ("Music", "com.apple.Music")

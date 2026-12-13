@@ -39,7 +39,8 @@ enum MediaControllerType: String, CaseIterable, Identifiable, Defaults.Serializa
     case nowPlaying = "Now Playing"
     case appleMusic = "Apple Music"
     case spotify = "Spotify"
-    case youtubeMusic = "YouTube Music"
+    // "YouTube Music" was removed; a stored value of it no longer decodes and reads as the
+    // default, Now Playing, which follows YouTube Music in a browser
     
     var id: String { self.rawValue }
 }

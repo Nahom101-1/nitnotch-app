@@ -121,7 +121,7 @@ final class MusicManager: ObservableObject {
         switch kind {
         case .spotify: next = ScriptedPlayerSource(player: .spotify)
         case .appleMusic: next = ScriptedPlayerSource(player: .appleMusic)
-        case .nowPlaying, .youtubeMusic: next = SystemNowPlayingSource()
+        case .nowPlaying: next = SystemNowPlayingSource()
         }
         source = next
         sourceSubscription = next.snapshots.sink { [weak self] snapshot in

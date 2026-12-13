@@ -46,12 +46,9 @@ struct MusicSettings: View {
                 }
             } footer: {
                 if MusicManager.shared.isNowPlayingDeprecated {
-                    HStack(spacing: 4) {
-                        Text("YouTube Music needs this app installed:")
-                        Link("pear-desktop", destination: URL(string: "https://github.com/pear-devs/pear-desktop")!)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Text("This version of macOS doesn't let NitNotch follow every app. Choose Spotify or Apple Music.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 } else {
                     Text("Now Playing works with every media app.")
                         .font(.caption)

@@ -9,7 +9,7 @@ nothing plays, it stays a quiet black notch.
 ## What it does
 
 - **Now Playing**: the cover as a record sleeve, a waveform scrubber, glass controls and an
-  optional lyrics view. Works with Apple Music, Spotify, YouTube Music (via pear-desktop) or any app
+  optional lyrics view. Works with Apple Music, Spotify or any app
   through Now Playing.
 - **Closed-notch glyphs**: a spinning record, track changes, synced lyrics beside or under the
   notch, charging, Bluetooth audio, AirDrop, a focus timer and terminal pings. One at a time.

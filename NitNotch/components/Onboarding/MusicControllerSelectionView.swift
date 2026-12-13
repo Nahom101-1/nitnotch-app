@@ -63,10 +63,6 @@ struct ControllerOptionView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(NitTheme.moon.opacity(0.55))
                     .fixedSize(horizontal: false, vertical: true)
-                if controller == .youtubeMusic, let url = URL(string: "https://github.com/pear-devs/pear-desktop") {
-                    Link("Needs pear-desktop", destination: url)
-                        .font(.system(size: 11))
-                }
             }
             Spacer(minLength: 0)
         }
@@ -93,8 +89,6 @@ extension MediaControllerType {
             return "Connects directly to the Spotify app."
         case .appleMusic:
             return "Connects directly to the Apple Music app."
-        case .youtubeMusic:
-            return "Through a desktop client with its API plugin on."
         }
     }
 }

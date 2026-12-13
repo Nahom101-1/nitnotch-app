@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import Defaults
 import XCTest
 @testable import NitNotch
 
@@ -169,5 +170,14 @@ final class LyricsTests: XCTestCase {
             ["plainLyrics": "near", "syncedLyrics": "[00:01.00] near", "duration": 201.0],
         ]
         XCTAssertEqual(Lyrics.best(of: results, duration: 200).plain, "near")
+    }
+}
+
+final class MusicSourceSettingTests: XCTestCase {
+    func testRemovedYouTubeMusicSettingReadsAsNowPlaying() {
+        let key = Defaults.Key<MediaControllerType>("musicSourceMigrationTest", default: .nowPlaying)
+        UserDefaults.standard.set("YouTube Music", forKey: key.name)
+        defer { UserDefaults.standard.removeObject(forKey: key.name) }
+        XCTAssertEqual(Defaults[key], .nowPlaying)
     }
 }
