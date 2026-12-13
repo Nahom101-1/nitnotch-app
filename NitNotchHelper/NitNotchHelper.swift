@@ -2,40 +2,53 @@
 //  NitNotchHelper.swift
 //  NitNotchHelper
 //
-//  Created by Alexander on 2025-11-16.
+//  The unsandboxed side of NitNotch. It holds the Accessibility permission (so the
+//  sandboxed app never needs it), reads the Dock's badges, and drives the screen and
+//  keyboard brightness through the system frameworks that control them.
 //
 
 import AppKit
-import Foundation
 import ApplicationServices
-import IOKit
-import CoreGraphics
+import IOKit.graphics
 
-class NitNotchHelper: NSObject, NitNotchHelperProtocol {
-    
-    @objc func isAccessibilityAuthorized(with reply: @escaping (Bool) -> Void) {
+final class NitNotchHelper: NSObject, NitNotchHelperProtocol {
+    // MARK: - Accessibility
+
+    func isAccessibilityAuthorized(with reply: @escaping (Bool) -> Void) {
         reply(AXIsProcessTrusted())
     }
 
-    /// The Dock's badge labels ("3", "•") keyed by the app's bundle ID. The Dock exposes
-    /// each icon's badge as AXStatusLabel; only apps that have one are included.
-    @objc func dockBadges(with reply: @escaping ([String: String]) -> Void) {
+    func requestAccessibilityAuthorization() {
+        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        AXIsProcessTrustedWithOptions(prompt)
+    }
+
+    func ensureAccessibilityAuthorization(_ promptIfNeeded: Bool, with reply: @escaping (Bool) -> Void) {
+        guard !AXIsProcessTrusted() else { return reply(true) }
+        if promptIfNeeded { requestAccessibilityAuthorization() }
+        // The answer settles a moment after the prompt appears
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reply(AXIsProcessTrusted()) }
+    }
+
+    // MARK: - Dock badges
+
+    func dockBadges(with reply: @escaping ([String: String]) -> Void) {
         guard AXIsProcessTrusted(),
-              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
-        else { reply([:]); return }
-        func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
-            var result: CFTypeRef?
-            return AXUIElementCopyAttributeValue(element, attribute as CFString, &result) == .success ? result : nil
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return reply([:]) }
+        func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
         }
         func children(_ element: AXUIElement) -> [AXUIElement] {
-            value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+            attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
         }
         var badges: [String: String] = [:]
+        // The Dock's icons are list items; each one with a badge has an AXStatusLabel
         for list in children(AXUIElementCreateApplication(dock.processIdentifier))
-            where (value(list, kAXRoleAttribute) as? String) == kAXListRole {
-            for item in children(list) {
-                guard let label = value(item, "AXStatusLabel") as? String, !label.isEmpty,
-                      let url = value(item, kAXURLAttribute) as? URL,
+            where attribute(list, kAXRoleAttribute) as? String == kAXListRole {
+            for icon in children(list) {
+                guard let label = attribute(icon, "AXStatusLabel") as? String, !label.isEmpty,
+                      let url = attribute(icon, kAXURLAttribute) as? URL,
                       let bundleID = Bundle(url: url)?.bundleIdentifier else { continue }
                 badges[bundleID] = label
             }
@@ -43,176 +56,106 @@ class NitNotchHelper: NSObject, NitNotchHelperProtocol {
         reply(badges)
     }
 
-    @objc func requestAccessibilityAuthorization() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        AXIsProcessTrustedWithOptions(options)
+    // MARK: - Keyboard backlight (CoreBrightness's KeyboardBrightnessClient)
+
+    func isKeyboardBrightnessAvailable(with reply: @escaping (Bool) -> Void) {
+        reply(Keyboard.shared.client != nil)
     }
 
-    @objc func ensureAccessibilityAuthorization(_ promptIfNeeded: Bool, with reply: @escaping (Bool) -> Void) {
-        if AXIsProcessTrusted() {
-            reply(true)
-            return
-        }
-
-        if promptIfNeeded {
-            requestAccessibilityAuthorization()
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            reply(AXIsProcessTrusted())
-        }
-    }
-    
-    private class KeyboardBrightnessClient {
-        private static let keyboardID: UInt64 = 1
-        private var clientInstance: NSObject?
-        private let getSelector = NSSelectorFromString("brightnessForKeyboard:")
-        private let setSelector = NSSelectorFromString("setBrightness:forKeyboard:")
-
-        init() {
-            var loaded = false
-            let bundlePaths = [
-                "/System/Library/PrivateFrameworks/CoreBrightness.framework",
-                "/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness"
-            ]
-            for path in bundlePaths where !loaded {
-                if let bundle = Bundle(path: path) {
-                    loaded = bundle.load()
-                }
-            }
-            if loaded, let cls = NSClassFromString("KeyboardBrightnessClient") as? NSObject.Type {
-                clientInstance = cls.init()
-            }
-        }
-
-        var isAvailable: Bool { clientInstance != nil }
-
-        func currentBrightness() -> Float? {
-            guard let clientInstance,
-                  let fn: BrightnessGetter = methodIMP(on: clientInstance, selector: getSelector, as: BrightnessGetter.self)
-            else { return nil }
-            return fn(clientInstance, getSelector, Self.keyboardID)
-        }
-
-        func setBrightness(_ value: Float) -> Bool {
-            guard let clientInstance,
-                  let fn: BrightnessSetter = methodIMP(on: clientInstance, selector: setSelector, as: BrightnessSetter.self)
-            else { return false }
-            return fn(clientInstance, setSelector, value, Self.keyboardID).boolValue
-        }
-
-        private typealias BrightnessGetter = @convention(c) (NSObject, Selector, UInt64) -> Float
-        private typealias BrightnessSetter = @convention(c) (NSObject, Selector, Float, UInt64) -> ObjCBool
-
-        private func methodIMP<T>(on object: NSObject, selector: Selector, as type: T.Type) -> T? {
-            guard let cls = object_getClass(object),
-                  let method = class_getInstanceMethod(cls, selector)
-            else { return nil }
-            let imp = method_getImplementation(method)
-            return unsafeBitCast(imp, to: type)
-        }
+    func currentKeyboardBrightness(with reply: @escaping (NSNumber?) -> Void) {
+        reply(Keyboard.shared.level.map { NSNumber(value: $0) })
     }
 
-    private static let keyboardClient = KeyboardBrightnessClient()
-
-    @objc func isKeyboardBrightnessAvailable(with reply: @escaping (Bool) -> Void) {
-        reply(Self.keyboardClient.isAvailable)
+    func setKeyboardBrightness(_ value: Float, with reply: @escaping (Bool) -> Void) {
+        reply(Keyboard.shared.set(min(max(value, 0), 1)))
     }
 
-    @objc func currentKeyboardBrightness(with reply: @escaping (NSNumber?) -> Void) {
-        reply(Self.keyboardClient.currentBrightness().map { NSNumber(value: $0) })
+    // MARK: - Screen brightness (DisplayServices, or IOKit on older displays)
+
+    func isScreenBrightnessAvailable(with reply: @escaping (Bool) -> Void) {
+        reply(Screen.level() != nil)
     }
 
-    @objc func setKeyboardBrightness(_ value: Float, with reply: @escaping (Bool) -> Void) {
-        reply(Self.keyboardClient.setBrightness(value))
-    }
-    // MARK: - Screen Brightness (moved from client app into helper)
-
-    @objc func isScreenBrightnessAvailable(with reply: @escaping (Bool) -> Void) {
-        var b: Float = 0
-        reply(displayServicesGetBrightness(displayID: CGMainDisplayID(), out: &b) || ioServiceFor(displayID: CGMainDisplayID()) != nil)
+    func currentScreenBrightness(with reply: @escaping (NSNumber?) -> Void) {
+        reply(Screen.level().map { NSNumber(value: $0) })
     }
 
-    @objc func currentScreenBrightness(with reply: @escaping (NSNumber?) -> Void) {
-        var b: Float = 0
-        if displayServicesGetBrightness(displayID: CGMainDisplayID(), out: &b) {
-            reply(NSNumber(value: b))
-            return
-        }
-        if let io = ioServiceFor(displayID: CGMainDisplayID()) {
+    func setScreenBrightness(_ value: Float, with reply: @escaping (Bool) -> Void) {
+        reply(Screen.set(min(max(value, 0), 1)))
+    }
+}
+
+/// The built-in display's brightness.
+private enum Screen {
+    private static let displayServices = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY)
+
+    private typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
+    private typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
+
+    private static let get: Get? = displayServices.flatMap { dlsym($0, "DisplayServicesGetBrightness") }.map { unsafeBitCast($0, to: Get.self) }
+    private static let put: Set? = displayServices.flatMap { dlsym($0, "DisplayServicesSetBrightness") }.map { unsafeBitCast($0, to: Set.self) }
+
+    static func level() -> Float? {
+        var value: Float = 0
+        if let get, get(CGMainDisplayID(), &value) == 0 { return value }
+        return withDisplayService { service in
             var level: Float = 0
-            if IODisplayGetFloatParameter(io, 0, kIODisplayBrightnessKey as CFString, &level) == kIOReturnSuccess {
-                IOObjectRelease(io)
-                reply(NSNumber(value: level))
-                return
-            }
-            IOObjectRelease(io)
+            return IODisplayGetFloatParameter(service, 0, kIODisplayBrightnessKey as CFString, &level) == kIOReturnSuccess ? level : nil
         }
-        reply(nil)
     }
 
-    @objc func setScreenBrightness(_ value: Float, with reply: @escaping (Bool) -> Void) {
-        let clamped = max(0, min(1, value))
-        if displayServicesSetBrightness(displayID: CGMainDisplayID(), value: clamped) {
-            reply(true)
-            return
-        }
-        if let io = ioServiceFor(displayID: CGMainDisplayID()) {
-            let ok = IODisplaySetFloatParameter(io, 0, kIODisplayBrightnessKey as CFString, clamped) == kIOReturnSuccess
-            IOObjectRelease(io)
-            reply(ok)
-            return
-        }
-        reply(false)
+    static func set(_ value: Float) -> Bool {
+        if let put, put(CGMainDisplayID(), value) == 0 { return true }
+        return withDisplayService { IODisplaySetFloatParameter($0, 0, kIODisplayBrightnessKey as CFString, value) == kIOReturnSuccess } ?? false
     }
 
-    // MARK: - Private helpers for DisplayServices / IOKit access
-    private func displayServicesGetBrightness(displayID: CGDirectDisplayID, out: inout Float) -> Bool {
-        guard let sym = dlsym(DisplayServicesHandle.handle, "DisplayServicesGetBrightness") else { return false }
-        typealias Fn = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
-        let fn = unsafeBitCast(sym, to: Fn.self)
-        var tmp: Float = 0
-        let r = fn(displayID, &tmp)
-        if r == 0 { out = tmp; return true }
-        return false
-    }
-
-    private func displayServicesSetBrightness(displayID: CGDirectDisplayID, value: Float) -> Bool {
-        guard let sym = dlsym(DisplayServicesHandle.handle, "DisplayServicesSetBrightness") else { return false }
-        typealias Fn = @convention(c) (CGDirectDisplayID, Float) -> Int32
-        let fn = unsafeBitCast(sym, to: Fn.self)
-        return fn(displayID, value) == 0
-    }
-
-    private func ioServiceFor(displayID: CGDirectDisplayID) -> io_service_t? {
+    /// The main display's IOKit service, for displays DisplayServices doesn't drive.
+    private static func withDisplayService<T>(_ body: (io_service_t) -> T?) -> T? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IODisplayConnect"), &iterator) == kIOReturnSuccess else { return nil }
         defer { IOObjectRelease(iterator) }
-
+        let display = CGMainDisplayID()
         while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
             let info = IODisplayCreateInfoDictionary(service, 0).takeRetainedValue() as NSDictionary
-            if let vendorID = info[kDisplayVendorID] as? UInt32,
-               let productID = info[kDisplayProductID] as? UInt32,
-               vendorID == CGDisplayVendorNumber(displayID),
-               productID == CGDisplayModelNumber(displayID) {
-                return service
+            if info[kDisplayVendorID] as? UInt32 == CGDisplayVendorNumber(display),
+               info[kDisplayProductID] as? UInt32 == CGDisplayModelNumber(display) {
+                return body(service)
             }
-            IOObjectRelease(service)
         }
         return nil
     }
+}
 
-    // MARK: - Helper handle for private framework
-    private enum DisplayServicesHandle {
-        static let handle: UnsafeMutableRawPointer? = {
-            let paths = [
-                "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices",
-                "/System/Library/PrivateFrameworks/DisplayServices.framework/Versions/Current/DisplayServices"
-            ]
-            for p in paths {
-                if let h = dlopen(p, RTLD_LAZY) { return h }
-            }
-            return nil
-        }()
+/// The keyboard backlight, through CoreBrightness's KeyboardBrightnessClient.
+private final class Keyboard {
+    static let shared = Keyboard()
+    private static let builtInKeyboard: UInt64 = 1
+
+    let client: NSObject?
+
+    private typealias Get = @convention(c) (NSObject, Selector, UInt64) -> Float
+    private typealias Set = @convention(c) (NSObject, Selector, Float, UInt64) -> ObjCBool
+    private let getSelector = NSSelectorFromString("brightnessForKeyboard:")
+    private let setSelector = NSSelectorFromString("setBrightness:forKeyboard:")
+
+    private init() {
+        _ = Bundle(path: "/System/Library/PrivateFrameworks/CoreBrightness.framework")?.load()
+        client = (NSClassFromString("KeyboardBrightnessClient") as? NSObject.Type)?.init()
+    }
+
+    var level: Float? {
+        guard let client, let get = method(getSelector, as: Get.self) else { return nil }
+        return get(client, getSelector, Self.builtInKeyboard)
+    }
+
+    func set(_ value: Float) -> Bool {
+        guard let client, let put = method(setSelector, as: Set.self) else { return false }
+        return put(client, setSelector, value, Self.builtInKeyboard).boolValue
+    }
+
+    private func method<T>(_ selector: Selector, as type: T.Type) -> T? {
+        guard let client, let cls = object_getClass(client), let found = class_getInstanceMethod(cls, selector) else { return nil }
+        return unsafeBitCast(method_getImplementation(found), to: type)
     }
 }

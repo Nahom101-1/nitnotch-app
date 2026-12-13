@@ -1,259 +1,143 @@
-import Foundation
-import Cocoa
-import AsyncXPCConnection
+//
+//  XPCHelperClient.swift
+//  NitNotch
+//
+//  Talks to NitNotchHelper, the small unsandboxed service bundled inside the app that does
+//  what the sandbox can't: Accessibility (the media keys, Dock badges) and screen and
+//  keyboard brightness. Every call is async and returns a safe default if the helper is
+//  unavailable or dies mid-call.
+//
 
-final class XPCHelperClient: NSObject {
-    nonisolated static let shared = XPCHelperClient()
-    
-    private let serviceName = "com.nahom101.nitnotch.XPCHelper"
-    
-    private var remoteService: RemoteXPCService<NitNotchHelperProtocol>?
+import AppKit
+
+final class XPCHelperClient: @unchecked Sendable {
+    static let shared = XPCHelperClient()
+
+    private let lock = NSLock()
     private var connection: NSXPCConnection?
-    private var lastKnownAuthorization: Bool?
-    private var monitoringTask: Task<Void, Never>?
-    
-    deinit {
-        connection?.invalidate()
-        stopMonitoringAccessibilityAuthorization()
-    }
-    
-    // MARK: - Connection Management (Main Actor Isolated)
-    
-    @MainActor
-    private func ensureRemoteService() -> RemoteXPCService<NitNotchHelperProtocol> {
-        if let existing = remoteService {
-            return existing
+    private var lastAuthorization: Bool?
+    private var watchTask: Task<Void, Never>?
+
+    private init() {}
+
+    /// The connection, made on first use and again after the helper exits.
+    private func link() -> NSXPCConnection {
+        lock.lock()
+        defer { lock.unlock() }
+        if let connection { return connection }
+        let made = NSXPCConnection(serviceName: "com.nahom101.nitnotch.XPCHelper")
+        made.remoteObjectInterface = NSXPCInterface(with: NitNotchHelperProtocol.self)
+        let forget: @Sendable () -> Void = { [weak self] in
+            guard let self else { return }
+            self.lock.lock()
+            self.connection = nil
+            self.lock.unlock()
         }
-        
-        let conn = NSXPCConnection(serviceName: serviceName)
-        
-        conn.interruptionHandler = { [weak self] in
-            Task { @MainActor in
-                self?.connection = nil
-                self?.remoteService = nil
-            }
-        }
-        
-        conn.invalidationHandler = { [weak self] in
-            Task { @MainActor in
-                self?.connection = nil
-                self?.remoteService = nil
-            }
-        }
-        
-        conn.resume()
-        
-        let service = RemoteXPCService<NitNotchHelperProtocol>(
-            connection: conn,
-            remoteInterface: NitNotchHelperProtocol.self
-        )
-        
-        connection = conn
-        remoteService = service
-        return service
-    }
-    
-    
-    @MainActor
-    private func notifyAuthorizationChange(_ granted: Bool) {
-        guard lastKnownAuthorization != granted else { return }
-        lastKnownAuthorization = granted
-        NotificationCenter.default.post(
-            name: .accessibilityAuthorizationChanged,
-            object: nil,
-            userInfo: ["granted": granted]
-        )
+        made.interruptionHandler = forget
+        made.invalidationHandler = forget
+        made.resume()
+        connection = made
+        return made
     }
 
-    // MARK: - Monitoring
-    nonisolated func startMonitoringAccessibilityAuthorization(every interval: TimeInterval = 3.0) {
-        // Ensure only one monitor exists
-        stopMonitoringAccessibilityAuthorization()
-        monitoringTask = Task.detached { [weak self] in
-            guard let self = self else { return }
-            while !Task.isCancelled {
-                // Call the helper method periodically which will notify on change
-                _ = await self.isAccessibilityAuthorized()
-                do {
-                    try await Task.sleep(for: .seconds(interval))
-                } catch { break }
-            }
+    /// Calls the helper; `fallback` if it can't answer.
+    private func call<T: Sendable>(_ fallback: T, _ body: @escaping (NitNotchHelperProtocol, @escaping (T) -> Void) -> Void) async -> T {
+        await withCheckedContinuation { continuation in
+            let once = Once()
+            let finish: (T) -> Void = { value in once.run { continuation.resume(returning: value) } }
+            let proxy = link().remoteObjectProxyWithErrorHandler { _ in finish(fallback) }
+            guard let helper = proxy as? NitNotchHelperProtocol else { return finish(fallback) }
+            body(helper, finish)
         }
     }
 
-    nonisolated func stopMonitoringAccessibilityAuthorization() {
-        monitoringTask?.cancel()
-        monitoringTask = nil
-    }
-
-    // Expose whether the client is actively monitoring (useful for tests/debug)
-    var isMonitoring: Bool {
-        return monitoringTask != nil
-    }
-    
     // MARK: - Accessibility
-    
-    nonisolated func requestAccessibilityAuthorization() {
-        Task {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            try? await service.withService { service in
-                service.requestAccessibilityAuthorization()
+
+    func isAccessibilityAuthorized() async -> Bool {
+        let granted = await call(false) { helper, reply in helper.isAccessibilityAuthorized(with: reply) }
+        report(granted)
+        return granted
+    }
+
+    /// Asks macOS to show its Accessibility prompt (if `promptIfNeeded`) and reports the result.
+    func ensureAccessibilityAuthorization(promptIfNeeded: Bool) async -> Bool {
+        let granted = await call(false) { helper, reply in helper.ensureAccessibilityAuthorization(promptIfNeeded, with: reply) }
+        report(granted)
+        return granted
+    }
+
+    func requestAccessibilityAuthorization() {
+        (link().remoteObjectProxy as? NitNotchHelperProtocol)?.requestAccessibilityAuthorization()
+    }
+
+    /// Checks every few seconds (while an onboarding or settings page waits for the user to allow it).
+    func startMonitoringAccessibilityAuthorization(every interval: TimeInterval = 3) {
+        stopMonitoringAccessibilityAuthorization()
+        watchTask = Task.detached { [weak self] in
+            while !Task.isCancelled {
+                _ = await self?.isAccessibilityAuthorized()
+                try? await Task.sleep(for: .seconds(interval))
             }
         }
     }
-    
-    nonisolated func isAccessibilityAuthorized() async -> Bool {
-        do {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            let result: Bool = try await service.withContinuation { service, continuation in
-                service.isAccessibilityAuthorized { authorized in
-                    continuation.resume(returning: authorized)
-                }
-            }
-            await MainActor.run {
-                notifyAuthorizationChange(result)
-            }
-            return result
-        } catch {
-            return false
+
+    func stopMonitoringAccessibilityAuthorization() {
+        watchTask?.cancel()
+        watchTask = nil
+    }
+
+    /// Posts `.accessibilityAuthorizationChanged` when the answer changes.
+    private func report(_ granted: Bool) {
+        lock.lock()
+        let changed = lastAuthorization != granted
+        lastAuthorization = granted
+        lock.unlock()
+        guard changed else { return }
+        Task { @MainActor in
+            NotificationCenter.default.post(name: .accessibilityAuthorizationChanged, object: nil, userInfo: ["granted": granted])
         }
     }
-    
-    nonisolated func ensureAccessibilityAuthorization(promptIfNeeded: Bool) async -> Bool {
-        do {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            let result: Bool = try await service.withContinuation { service, continuation in
-                service.ensureAccessibilityAuthorization(promptIfNeeded) { authorized in
-                    continuation.resume(returning: authorized)
-                }
-            }
-            await MainActor.run {
-                notifyAuthorizationChange(result)
-            }
-            return result
-        } catch {
-            return false
-        }
-    }
-    
+
     // MARK: - Dock badges
 
-    nonisolated func dockBadges() async -> [String: String] {
-        do {
-            let service = await MainActor.run { ensureRemoteService() }
-            return try await service.withContinuation { service, continuation in
-                service.dockBadges { badges in continuation.resume(returning: badges) }
-            }
-        } catch {
-            return [:]
-        }
+    func dockBadges() async -> [String: String] {
+        await call([:]) { helper, reply in helper.dockBadges(with: reply) }
     }
 
-    // MARK: - Keyboard Brightness
-    
-    nonisolated func isKeyboardBrightnessAvailable() async -> Bool {
-        do {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            return try await service.withContinuation { service, continuation in
-                service.isKeyboardBrightnessAvailable { available in
-                    continuation.resume(returning: available)
-                }
-            }
-        } catch {
-            return false
-        }
+    // MARK: - Brightness
+
+    func currentScreenBrightness() async -> Float? {
+        await call(nil) { helper, reply in helper.currentScreenBrightness { reply($0?.floatValue) } }
     }
-    
-    nonisolated func currentKeyboardBrightness() async -> Float? {
-        do {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            let result: NSNumber? = try await service.withContinuation { service, continuation in
-                service.currentKeyboardBrightness { value in
-                    continuation.resume(returning: value)
-                }
-            }
-            return result?.floatValue
-        } catch {
-            return nil
-        }
+
+    func setScreenBrightness(_ value: Float) async -> Bool {
+        await call(false) { helper, reply in helper.setScreenBrightness(value, with: reply) }
     }
-    
-    nonisolated func setKeyboardBrightness(_ value: Float) async -> Bool {
-        do {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            return try await service.withContinuation { service, continuation in
-                service.setKeyboardBrightness(value) { success in
-                    continuation.resume(returning: success)
-                }
-            }
-        } catch {
-            return false
-        }
+
+    func currentKeyboardBrightness() async -> Float? {
+        await call(nil) { helper, reply in helper.currentKeyboardBrightness { reply($0?.floatValue) } }
     }
-    
-    // MARK: - Screen Brightness
-    
-    nonisolated func isScreenBrightnessAvailable() async -> Bool {
-        do {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            return try await service.withContinuation { service, continuation in
-                service.isScreenBrightnessAvailable { available in
-                    continuation.resume(returning: available)
-                }
-            }
-        } catch {
-            return false
-        }
+
+    func setKeyboardBrightness(_ value: Float) async -> Bool {
+        await call(false) { helper, reply in helper.setKeyboardBrightness(value, with: reply) }
     }
-    
-    nonisolated func currentScreenBrightness() async -> Float? {
-        do {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            let result: NSNumber? = try await service.withContinuation { service, continuation in
-                service.currentScreenBrightness { value in
-                    continuation.resume(returning: value)
-                }
-            }
-            return result?.floatValue
-        } catch {
-            return nil
-        }
-    }
-    
-    nonisolated func setScreenBrightness(_ value: Float) async -> Bool {
-        do {
-            let service = await MainActor.run {
-                ensureRemoteService()
-            }
-            return try await service.withContinuation { service, continuation in
-                service.setScreenBrightness(value) { success in
-                    continuation.resume(returning: success)
-                }
-            }
-        } catch {
-            return false
-        }
+}
+
+/// Runs a block at most once, from any thread (an XPC reply and its error handler can both fire).
+private final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+
+    func run(_ block: () -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !done else { return }
+        done = true
+        block()
     }
 }
 
 extension Notification.Name {
+    /// Accessibility was granted or taken away (userInfo "granted": Bool).
     static let accessibilityAuthorizationChanged = Notification.Name("accessibilityAuthorizationChanged")
 }
-
-
