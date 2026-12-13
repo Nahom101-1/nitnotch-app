@@ -19,7 +19,7 @@ struct PermissionsView: View {
     @State private var accessibility = false
     @ObservedObject private var screenshots = FolderWatcher.screenshots
     @ObservedObject private var downloads = FolderWatcher.downloads
-    private let calendarService = CalendarService()
+    private let calendarService = CalendarService.shared
 
     var body: some View {
         OnboardingPage(

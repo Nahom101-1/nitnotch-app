@@ -20,7 +20,7 @@ extension Defaults.Keys {
 final class UpcomingEvents {
     static let shared = UpcomingEvents()
 
-    private let service = CalendarService()
+    private let service = CalendarService.shared
     /// Announced events and when they start; forgotten an hour after they began.
     private var announced: [String: Date] = [:]
     private var task: Task<Void, Never>?

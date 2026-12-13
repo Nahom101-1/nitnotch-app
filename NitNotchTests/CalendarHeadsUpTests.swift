@@ -24,8 +24,7 @@ final class CalendarHeadsUpTests: XCTestCase {
                        attendance: AttendanceStatus = .accepted, now: Date) -> EventModel {
         EventModel(id: id, start: now.addingTimeInterval(minutes * 60), end: now.addingTimeInterval(minutes * 60 + 1800),
                    title: id, location: nil, notes: nil, url: nil, isAllDay: allDay, type: .event(attendance),
-                   calendar: CalendarModel(id: "c", account: "a", title: "Work", color: .systemBlue, isSubscribed: false, isReminder: false),
-                   participants: [], timeZone: nil, hasRecurrenceRules: false, priority: nil)
+                   calendar: CalendarModel(id: "c", account: "a", title: "Work", color: .systemBlue, isSubscribed: false, isReminder: false))
     }
 
     func testOnlyUpcomingTimedAcceptedEventsAreDue() {

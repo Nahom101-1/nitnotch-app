@@ -1,18 +1,19 @@
 //
 //  CalendarModel.swift
-//  Calendr
+//  NitNotch
 //
-//  Created by Paker on 31/12/20.
-//  Original source: https://github.com/pakerwreah/Calendr
+//  A calendar or reminder list, as settings list them and events carry them.
 //
 
-import Cocoa
+import AppKit
 
 struct CalendarModel: Equatable {
     let id: String
+    /// The account it belongs to ("iCloud", "Google"), or "Other" for local ones.
     let account: String
     let title: String
     let color: NSColor
     let isSubscribed: Bool
-    let isReminder: Bool // true if this is a reminder calendar
+    /// A reminder list rather than an event calendar.
+    let isReminder: Bool
 }

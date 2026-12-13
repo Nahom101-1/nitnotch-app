@@ -1,283 +1,108 @@
 //
-//  CalendarServiceProvider.swift
-//  Calendr
+//  CalendarServiceProviding.swift
+//  NitNotch
 //
-//  Created by Paker on 31/12/20.
-//  Original source: Original source: https://github.com/pakerwreah/Calendr
-//  Modified by Alexander on 08/06/25
+//  Reads calendars, events and dated reminders from EventKit. One store for the whole app:
+//  every EKEventStore loads and watches the calendar database on its own.
 //
 
-import Foundation
 @preconcurrency import EventKit
+import Foundation
 
-protocol CalendarServiceProviding {
-    func requestAccess(to type: EKEntityType) async throws -> Bool
-    func calendars() async -> [CalendarModel]
-    func events(from start: Date, to end: Date, calendars: [String]) async -> [EventModel]
-}
+final class CalendarService: @unchecked Sendable {
+    static let shared = CalendarService()
 
-class CalendarService: CalendarServiceProviding {
     private let store = EKEventStore()
-    
-    @MainActor
+
     func requestAccess(to type: EKEntityType) async throws -> Bool {
-        if #available(macOS 14.0, *) {
-            switch type {
-            case .event:
-                return try await store.requestFullAccessToEvents()
-            case .reminder:
-                return try await store.requestFullAccessToReminders()
-            @unknown default:
-                return false
-            }
-        } else {
-            return try await store.requestAccess(to: type)
-        }
+        type == .reminder ? try await store.requestFullAccessToReminders() : try await store.requestFullAccessToEvents()
     }
-    
-    private func hasAccess(to entityType: EKEntityType) -> Bool {
-        let status = EKEventStore.authorizationStatus(for: entityType)
-        if #available(macOS 14.0, *) {
-            return status == .fullAccess
-        } else {
-            return status == .authorized
-        }
+
+    static func hasAccess(to type: EKEntityType) -> Bool {
+        EKEventStore.authorizationStatus(for: type) == .fullAccess
     }
-    
-    func calendars() async -> [CalendarModel] {
-        var calendars: [EKCalendar] = []
-        
-        for type in [EKEntityType.event, .reminder] where hasAccess(to: type) {
-            calendars.append(contentsOf: store.calendars(for: type))
-        }
-        
-        return calendars.map { CalendarModel(from: $0) }
+
+    /// Event calendars and reminder lists the user has allowed access to.
+    func calendars() -> [CalendarModel] {
+        [EKEntityType.event, .reminder].filter(Self.hasAccess).flatMap { store.calendars(for: $0) }.map(CalendarModel.init)
     }
-    
+
+    /// Events and reminders due between `start` and `end`, from the calendars with these IDs
+    /// (all of them when `ids` is empty), sorted by start.
     func events(from start: Date, to end: Date, calendars ids: [String]) async -> [EventModel] {
-        let allCalendars = await self.calendars()
-        let filteredCalendars = allCalendars.filter { ids.isEmpty || ids.contains($0.id) }
-        let ekCalendars = filteredCalendars.compactMap { calendarModel in
-            store.calendars(for: .event).first { $0.calendarIdentifier == calendarModel.id } ??
-            store.calendars(for: .reminder).first { $0.calendarIdentifier == calendarModel.id }
+        func chosen(_ type: EKEntityType) -> [EKCalendar] {
+            store.calendars(for: type).filter { ids.isEmpty || ids.contains($0.calendarIdentifier) }
         }
-        
         var events: [EventModel] = []
-        
-        // Fetch regular events
-        if hasAccess(to: .event) {
-            let eventCalendars = ekCalendars.filter { store.calendars(for: .event).contains($0) }
-            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: eventCalendars)
-            let ekEvents = store.events(matching: predicate)
-            events.append(contentsOf: ekEvents.compactMap { EventModel(from: $0) })
+        if Self.hasAccess(to: .event), case let calendars = chosen(.event), !calendars.isEmpty {
+            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
+            events += store.events(matching: predicate).compactMap(EventModel.init)
         }
-        
-        // Fetch reminders
-        if hasAccess(to: .reminder) {
-            let reminderCalendars = ekCalendars.filter { store.calendars(for: .reminder).contains($0) }
-            events.append(contentsOf: await fetchReminders(from: start, to: end, calendars: reminderCalendars))
+        if Self.hasAccess(to: .reminder), case let lists = chosen(.reminder), !lists.isEmpty {
+            // Done and not done alike, by due date (EventKit's own date filters go by completion)
+            events += await reminders(store.predicateForReminders(in: lists)).filter { $0.start >= start && $0.start <= end }
         }
-        
         return events.sorted { $0.start < $1.start }
     }
-    
-    private func fetchReminders(from start: Date, to end: Date, calendars: [EKCalendar]) async -> [EventModel] {
-        return await withCheckedContinuation { continuation in
-            // Create predicate for reminders with due dates in the specified range
-            let predicate = store.predicateForReminders(in: calendars)
-            
-            store.fetchReminders(matching: predicate) { reminders in
-                
-                let filteredReminders = (reminders ?? []).filter { reminder in
-                    // Check if reminder has a due date within our range
-                    guard let dueDate = reminder.dueDateComponents?.date else {
-                        return false
-                    }
-                    
-                    return dueDate >= start && dueDate <= end
-                }
-                
-                // Convert to EventModel
-                let eventModels = filteredReminders.compactMap { reminder in
-                    EventModel(from: reminder)
-                }
-                
-                continuation.resume(returning: eventModels)
+
+    private func reminders(_ predicate: NSPredicate) async -> [EventModel] {
+        await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { found in
+                continuation.resume(returning: (found ?? []).compactMap(EventModel.init))
             }
         }
     }
-    
-    func setReminderCompleted(reminderID: String, completed: Bool) async {
+
+    func setReminderCompleted(reminderID: String, completed: Bool) {
         guard let reminder = store.calendarItem(withIdentifier: reminderID) as? EKReminder else { return }
         reminder.isCompleted = completed
-        do {
-            try store.save(reminder, commit: true)
-        } catch {
-            print("Failed to update reminder completion: \(error)")
-        }
+        try? store.save(reminder, commit: true)
     }
 }
 
-// MARK: - Model Extensions
-
 extension CalendarModel {
-    init(from calendar: EKCalendar) {
-        self.init(
-            id: calendar.calendarIdentifier,
-            account: calendar.accountTitle,
-            title: calendar.title,
-            color: calendar.color,
-            isSubscribed: calendar.isSubscribed || calendar.isDelegate,
-            isReminder: calendar.allowedEntityTypes.contains(.reminder)
-        )
+    init(_ calendar: EKCalendar) {
+        let local: Set<EKSourceType> = [.local, .subscribed, .birthdays]
+        self.init(id: calendar.calendarIdentifier,
+                  account: local.contains(calendar.source.sourceType) ? "Other" : calendar.source.title,
+                  title: calendar.title,
+                  color: calendar.color,
+                  isSubscribed: calendar.isSubscribed || calendar.source.isDelegate,
+                  isReminder: calendar.allowedEntityTypes.contains(.reminder))
     }
 }
 
 extension EventModel {
-    init?(from event: EKEvent) {
-        guard let calendar = event.calendar else { return nil }
-        
-        self.init(
-            id: event.calendarItemIdentifier,
-            start: event.startDate,
-            end: event.endDate,
-            title: event.title ?? "",
-            location: event.location,
-            notes: event.notes,
-            url: event.url,
-            isAllDay: event.shouldBeAllDay,
-            type: .init(from: event),
-            calendar: .init(from: calendar),
-            participants: .init(from: event),
-            timeZone: calendar.isSubscribed || calendar.isDelegate ? nil : event.timeZone,
-            hasRecurrenceRules: event.hasRecurrenceRules || event.isDetached,
-            priority: nil
-        )
-    }
-    
-    init?(from reminder: EKReminder) {
-        guard let calendar = reminder.calendar,
-              let dueDateComponents = reminder.dueDateComponents,
-              let date = Calendar.current.date(from: dueDateComponents)
-        else { return nil }
-        
-        self.init(
-            id: reminder.calendarItemIdentifier,
-            start: date,
-            end: Calendar.current.endOfDay(for: date),
-            title: reminder.title ?? "",
-            location: reminder.location,
-            notes: reminder.notes,
-            url: reminder.url,
-            isAllDay: dueDateComponents.hour == nil,
-            type: .reminder(completed: reminder.isCompleted),
-            calendar: .init(from: calendar),
-            participants: [],
-            timeZone: calendar.isSubscribed || calendar.isDelegate ? nil : reminder.timeZone,
-            hasRecurrenceRules: reminder.hasRecurrenceRules,
-            priority: .init(from: reminder.priority)
-        )
-    }
-}
-
-extension EventType {
-    init(from event: EKEvent) {
-        self = event.birthdayContactIdentifier != nil ? .birthday : .event(.init(from: event.currentUser?.participantStatus))
-    }
-}
-
-extension AttendanceStatus {
-    init(from status: EKParticipantStatus?) {
-        switch status {
-        case .accepted:
-            self = .accepted
-        case .tentative:
-            self = .maybe
-        case .declined:
-            self = .declined
-        case .pending:
-            self = .pending
-        default:
-            self = .unknown
-        }
-    }
-}
-
-extension Array where Element == Participant {
-    init(from event: EKEvent) {
-        var participants = event.attendees ?? []
-        if let organizer = event.organizer, !participants.contains(where: { $0.url == organizer.url }) {
-            participants.append(organizer)
-        }
-        self.init(
-            participants.map { .init(from: $0, isOrganizer: $0.url == event.organizer?.url) }
-        )
-    }
-}
-
-extension Participant {
-    init(from participant: EKParticipant, isOrganizer: Bool) {
-        self.init(
-            name: participant.name ?? participant.url.absoluteString.replacingOccurrences(of: "mailto:", with: ""),
-            status: .init(from: participant.participantStatus),
-            isOrganizer: isOrganizer,
-            isCurrentUser: participant.isCurrentUser
-        )
-    }
-}
-
-extension Priority {
-    init?(from p: Int) {
-        switch p {
-        case 1...4:
-            self = .high
-        case 5:
-            self = .medium
-        case 6...9:
-            self = .low
-        default:
-            return nil
-        }
-    }
-}
-
-// MARK: - Helper Extensions
-
-private extension EKCalendar {
-    var accountTitle: String {
-        switch source.sourceType {
-        case .local, .subscribed, .birthdays:
-            return "Other"
-        default:
-            return source.title
-        }
-    }
-    
-    var isDelegate: Bool {
-        if #available(macOS 13.0, *) {
-            return source.isDelegate
+    init?(_ event: EKEvent) {
+        guard let calendar = event.calendar, let start = event.startDate, let end = event.endDate else { return nil }
+        // An event spanning whole days without being marked all-day still reads as one
+        let day = Calendar.current
+        let wholeDays = start == day.startOfDay(for: start) && end == day.dateInterval(of: .day, for: end)?.end
+        let type: EventType
+        if event.birthdayContactIdentifier != nil {
+            type = .birthday
         } else {
-            return false
+            switch event.attendees?.first(where: \.isCurrentUser)?.participantStatus {
+            case .accepted: type = .event(.accepted)
+            case .tentative: type = .event(.maybe)
+            case .declined: type = .event(.declined)
+            case .pending: type = .event(.pending)
+            default: type = .event(.unknown)
+            }
         }
+        self.init(id: event.calendarItemIdentifier, start: start, end: end, title: event.title ?? "",
+                  location: event.location, notes: event.notes, url: event.url,
+                  isAllDay: event.isAllDay || wholeDays, type: type, calendar: CalendarModel(calendar),
+                  isRecurring: event.hasRecurrenceRules || event.isDetached)
     }
-}
 
-private extension EKEvent {
-    var currentUser: EKParticipant? {
-        attendees?.first(where: \.isCurrentUser)
-    }
-    
-    var shouldBeAllDay: Bool {
-        guard !isAllDay else { return true }
-        let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(for: startDate)
-        let endOfDay = calendar.dateInterval(of: .day, for: endDate)?.end
-        return startDate == startOfDay && endDate == endOfDay
-    }
-}
-
-private extension Calendar {
-    func endOfDay(for date: Date) -> Date {
-        dateInterval(of: .day, for: date)?.end ?? date
+    init?(_ reminder: EKReminder) {
+        guard let calendar = reminder.calendar, let due = reminder.dueDateComponents,
+              let date = Calendar.current.date(from: due) else { return nil }
+        self.init(id: reminder.calendarItemIdentifier, start: date,
+                  end: Calendar.current.dateInterval(of: .day, for: date)?.end ?? date,
+                  title: reminder.title ?? "", location: reminder.location, notes: reminder.notes, url: reminder.url,
+                  isAllDay: due.hour == nil, type: .reminder(completed: reminder.isCompleted),
+                  calendar: CalendarModel(calendar), isRecurring: reminder.hasRecurrenceRules)
     }
 }

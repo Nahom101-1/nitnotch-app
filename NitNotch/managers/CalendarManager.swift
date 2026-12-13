@@ -2,203 +2,123 @@
 //  CalendarManager.swift
 //  NitNotch
 //
-//  Created by Harsh Vardhan  Goswami  on 08/09/24.
+//  The calendar tab's data: the chosen day's events and reminders from the calendars the
+//  user picked, kept current when anything changes in Calendar or Reminders.
 //
 
 import Defaults
 import EventKit
 import SwiftUI
 
-// MARK: - CalendarManager
-
 @MainActor
-class CalendarManager: ObservableObject {
+final class CalendarManager: ObservableObject {
     static let shared = CalendarManager()
 
-    @Published var currentWeekStartDate: Date
-    @Published var events: [EventModel] = []
-    @Published var allCalendars: [CalendarModel] = []
-    @Published var eventCalendars: [CalendarModel] = []
-    @Published var reminderLists: [CalendarModel] = []
-    @Published var selectedCalendarIDs: Set<String> = []
-    @Published var calendarAuthorizationStatus: EKAuthorizationStatus = .notDetermined
-    @Published var reminderAuthorizationStatus: EKAuthorizationStatus = .notDetermined
-    private var selectedCalendars: [CalendarModel] = []
-    private let calendarService = CalendarService()
+    /// The day shown (its start).
+    @Published private(set) var currentWeekStartDate = Calendar.current.startOfDay(for: Date())
+    @Published private(set) var events: [EventModel] = []
+    @Published private(set) var eventCalendars: [CalendarModel] = []
+    @Published private(set) var reminderLists: [CalendarModel] = []
+    @Published private(set) var selectedCalendarIDs: Set<String> = []
+    @Published private(set) var calendarAuthorizationStatus = EKEventStore.authorizationStatus(for: .event)
+    @Published private(set) var reminderAuthorizationStatus = EKEventStore.authorizationStatus(for: .reminder)
 
-    private var eventStoreChangedObserver: NSObjectProtocol?
+    private let service = CalendarService.shared
+    private var reloadTask: Task<Void, Never>?
 
     private init() {
-        self.currentWeekStartDate = CalendarManager.startOfDay(Date())
-        setupEventStoreChangedObserver()
-        Task {
-            await reloadCalendarAndReminderLists()
+        // Any change in Calendar or Reminders: new events, edits, calendars added or removed
+        NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleReload() }
         }
+        scheduleReload()
     }
 
-    deinit {
-        if let observer = eventStoreChangedObserver {
-            NotificationCenter.default.removeObserver(observer)
-        }
-    }
-
-    private func setupEventStoreChangedObserver() {
-        eventStoreChangedObserver = NotificationCenter.default.addObserver(
-            forName: .EKEventStoreChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task {
-                await self?.reloadCalendarAndReminderLists()
-            }
-        }
-    }
-
-    @MainActor
-    func reloadCalendarAndReminderLists() async {
-        let all = await calendarService.calendars()
-        self.eventCalendars = all.filter { !$0.isReminder }
-        self.reminderLists = all.filter { $0.isReminder }
-        self.allCalendars = all // for legacy compatibility, can be removed if not needed
-        updateSelectedCalendars()
-    }
+    // MARK: - Access
 
     func checkCalendarAuthorization() async {
-        let status = EKEventStore.authorizationStatus(for: .event)
-        DispatchQueue.main.async {
-            print("📅 Current calendar authorization status: \(status)")
-            self.calendarAuthorizationStatus = status
-        }
-
-        switch status {
-        case .notDetermined:
-            guard let granted = try? await calendarService.requestAccess(to: .event) else {
-                self.calendarAuthorizationStatus = .notDetermined
-                return
-            }
-            self.calendarAuthorizationStatus = granted ? .fullAccess : .denied
-            if granted {
-                await reloadCalendarAndReminderLists()
-                events = await calendarService.events(
-                    from: currentWeekStartDate,
-                    to: Calendar.current.date(byAdding: .day, value: 1, to: currentWeekStartDate)!,
-                    calendars: selectedCalendars.map { $0.id })
-            }
-        case .restricted, .denied:
-            NSLog("Calendar access denied or restricted")
-        case .fullAccess:
-            NSLog("Full access")
-            await reloadCalendarAndReminderLists()
-            events = await calendarService.events(
-                from: currentWeekStartDate,
-                to: Calendar.current.date(byAdding: .day, value: 1, to: currentWeekStartDate)!,
-                calendars: selectedCalendars.map { $0.id })
-        case .writeOnly:
-            NSLog("Write only")
-        @unknown default:
-            print("Unknown authorization status")
-        }
+        calendarAuthorizationStatus = await authorize(.event)
+        await reload()
     }
-    
+
     func checkReminderAuthorization() async {
-        let status = EKEventStore.authorizationStatus(for: .reminder)
-        DispatchQueue.main.async {
-            print("📅 Current reminder authorization status: \(status)")
-            self.reminderAuthorizationStatus = status
-        }
-
-        switch status {
-        case .notDetermined:
-            guard let granted = try? await calendarService.requestAccess(to: .reminder) else {
-                self.reminderAuthorizationStatus = .notDetermined
-                return
-            }
-            self.reminderAuthorizationStatus = granted ? .fullAccess : .denied
-            if granted {
-                await reloadCalendarAndReminderLists()
-            }
-        case .restricted, .denied:
-            NSLog("Reminder access denied or restricted")
-        case .fullAccess:
-            NSLog("Full access")
-            await reloadCalendarAndReminderLists()
-        case .writeOnly:
-            NSLog("Write only")
-        @unknown default:
-            print("Unknown authorization status")
-        }
+        reminderAuthorizationStatus = await authorize(.reminder)
+        await reload()
     }
-        
 
-    func updateSelectedCalendars() {
-        // Populate selectedCalendarIDs based on Defaults calendar selection state
-        switch Defaults[.calendarSelectionState] {
-        case .all:
-            selectedCalendarIDs = Set(allCalendars.map { $0.id })
-        case .selected(let identifiers):
-            selectedCalendarIDs = identifiers
+    private func authorize(_ type: EKEntityType) async -> EKAuthorizationStatus {
+        if EKEventStore.authorizationStatus(for: type) == .notDetermined {
+            _ = try? await service.requestAccess(to: type)
         }
-
-        // Update the local calendar objects that correspond to the selected ids
-        selectedCalendars = allCalendars.filter { selectedCalendarIDs.contains($0.id) }
+        return EKEventStore.authorizationStatus(for: type)
     }
+
+    // MARK: - Which calendars
 
     func getCalendarSelected(_ calendar: CalendarModel) -> Bool {
-        return selectedCalendarIDs.contains(calendar.id)
+        selectedCalendarIDs.contains(calendar.id)
     }
 
     func setCalendarSelected(_ calendar: CalendarModel, isSelected: Bool) async {
-        var selectionState = Defaults[.calendarSelectionState]
+        var ids = selectedCalendarIDs
+        if isSelected { ids.insert(calendar.id) } else { ids.remove(calendar.id) }
+        let all = Set((eventCalendars + reminderLists).map(\.id))
+        Defaults[.calendarSelectionState] = ids == all ? .all : .selected(ids)
+        applySelection()
+        await loadEvents()
+    }
 
-        switch selectionState {
-        case .all:
-            if !isSelected {
-                let identifiers = Set(allCalendars.map { $0.id }).subtracting([calendar.id])
-                selectionState = .selected(identifiers)
-            }
-
-        case .selected(var identifiers):
-            if isSelected {
-                identifiers.insert(calendar.id)
-            } else {
-                identifiers.remove(calendar.id)
-            }
-
-            selectionState =
-                identifiers.isEmpty
-                ? .all : identifiers.count == allCalendars.count ? .all : .selected(identifiers)  // if empty, select all
+    private func applySelection() {
+        let all = Set((eventCalendars + reminderLists).map(\.id))
+        switch Defaults[.calendarSelectionState] {
+        case .all: selectedCalendarIDs = all
+        // Calendars deleted since don't count
+        case .selected(let ids): selectedCalendarIDs = ids.intersection(all)
         }
-
-        Defaults[.calendarSelectionState] = selectionState
-        updateSelectedCalendars()
-        await updateEvents()
     }
 
-    static func startOfDay(_ date: Date) -> Date {
-        return Calendar.current.startOfDay(for: date)
-    }
+    // MARK: - Events
 
     func updateCurrentDate(_ date: Date) async {
         currentWeekStartDate = Calendar.current.startOfDay(for: date)
-        await updateEvents()
+        await loadEvents()
     }
 
-    private func updateEvents() async {
-        let calendarIDs = selectedCalendars.map { $0.id }
-        let eventsResult = await calendarService.events(
-            from: currentWeekStartDate,
-            to: Calendar.current.date(byAdding: .day, value: 1, to: currentWeekStartDate)!,
-            calendars: calendarIDs
-        )
-        self.events = eventsResult
-    }
-    
     func setReminderCompleted(reminderID: String, completed: Bool) async {
-        await calendarService.setReminderCompleted(reminderID: reminderID, completed: completed)
-        // Refresh events after updating
-        events = await calendarService.events(
-            from: currentWeekStartDate,
-            to: Calendar.current.date(byAdding: .day, value: 1, to: currentWeekStartDate)!,
-            calendars: selectedCalendars.map { $0.id })
+        service.setReminderCompleted(reminderID: reminderID, completed: completed)
+        await loadEvents()
+    }
+
+    /// Change notifications come in bursts; reload once per burst.
+    private func scheduleReload() {
+        reloadTask?.cancel()
+        reloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await self?.reload()
+        }
+    }
+
+    private func reload() async {
+        calendarAuthorizationStatus = EKEventStore.authorizationStatus(for: .event)
+        reminderAuthorizationStatus = EKEventStore.authorizationStatus(for: .reminder)
+        let calendars = service.calendars()
+        eventCalendars = calendars.filter { !$0.isReminder }
+        reminderLists = calendars.filter(\.isReminder)
+        applySelection()
+        await loadEvents()
+    }
+
+    private func loadEvents() async {
+        // Nothing picked means nothing shown, not everything
+        guard !selectedCalendarIDs.isEmpty else {
+            events = []
+            return
+        }
+        let day = currentWeekStartDate
+        let next = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day
+        let loaded = await service.events(from: day, to: next, calendars: Array(selectedCalendarIDs))
+        // A slower load for a day the user has already left mustn't land
+        if day == currentWeekStartDate, loaded != events { events = loaded }
     }
 }
