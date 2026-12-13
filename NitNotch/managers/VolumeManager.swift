@@ -19,6 +19,8 @@ final class VolumeManager: ObservableObject {
     /// 0…1.
     @Published private(set) var rawVolume: Float = 0
     @Published private(set) var isMuted = false
+    /// Where sound goes now, for the player's output button.
+    @Published private(set) var output: AudioOutput?
 
     /// One press of a volume key: a sixteenth, like macOS.
     private let step: Float = 1.0 / 16.0
@@ -80,6 +82,7 @@ final class VolumeManager: ObservableObject {
         }
         deviceListeners = []
         device = Self.defaultOutputDevice()
+        output = AudioOutputs.describe(device)
         guard device != kAudioObjectUnknown else { return }
         for selector in [kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyMute] {
             var address = Self.address(selector)

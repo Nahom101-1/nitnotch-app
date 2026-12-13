@@ -33,10 +33,13 @@ enum AudioOutputs {
     /// Every device that can play sound, in the order Core Audio lists them. Aggregate and
     /// virtual devices without a name are left out.
     static func all() -> [AudioOutput] {
-        devices().compactMap { id in
-            guard hasOutput(id), let name = name(of: id), !name.isEmpty else { return nil }
-            return AudioOutput(id: id, name: name, transport: transport(of: id))
-        }
+        devices().compactMap { id in describe(id).flatMap { $0.name.isEmpty ? nil : $0 } }
+    }
+
+    /// `id` as an output, if it is one.
+    static func describe(_ id: AudioDeviceID) -> AudioOutput? {
+        guard id != kAudioObjectUnknown, hasOutput(id), let name = name(of: id) else { return nil }
+        return AudioOutput(id: id, name: name, transport: transport(of: id))
     }
 
     /// The device sound goes to now.

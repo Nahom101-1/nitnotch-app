@@ -255,17 +255,7 @@ struct VinylBloomPlayer: View {
                 .frame(maxWidth: 220, alignment: .trailing)
                 .transition(.opacity)
             }
-            Button {
-                OutputMenu.show()
-            } label: {
-                Image(systemName: "airplay.audio")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(palette.secondaryText)
-                    .frame(width: 24, height: 20)
-                    .contentShape(Rectangle())
-            }
-            .help("Play sound through…")
-            .accessibilityLabel("Sound output")
+            OutputButton(ink: palette.secondaryText)
             Button {
                 showLyrics.toggle()
             } label: {
@@ -461,4 +451,27 @@ private struct SleeveFlip: ViewModifier {
 private extension MusicControlButton {
     /// Play and volume get their own glass, so they end a run of icon buttons.
     var splitsGlass: Bool { self == .playPause || self == .volume }
+}
+
+/// Where sound plays: the current device's symbol; a click lists every output. Its own
+/// view so volume changes redraw only this, not the player.
+private struct OutputButton: View {
+    let ink: Color
+    @ObservedObject private var volume = VolumeManager.shared
+
+    var body: some View {
+        Button {
+            OutputMenu.show()
+        } label: {
+            Image(systemName: volume.output?.symbol ?? "airplay.audio")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(ink)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 24, height: 20)
+                .contentShape(Rectangle())
+        }
+        .help(volume.output.map { "Playing through \($0.name)" } ?? "Play sound through…")
+        .accessibilityLabel("Sound output")
+        .accessibilityValue(volume.output?.name ?? "")
+    }
 }
