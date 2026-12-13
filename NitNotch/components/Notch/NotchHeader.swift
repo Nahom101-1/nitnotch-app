@@ -47,6 +47,7 @@ struct NotchHeader: View {
                             .transition(.opacity)
                     } else {
                         Group {
+                            FocusTimerButton()
                             if showMirror {
                                 NotchIconButton(symbol: "web.camera", label: "Mirror") {
                                     vm.toggleCameraPreview()

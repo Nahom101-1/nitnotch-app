@@ -43,3 +43,86 @@ struct FocusTimerMenu: View {
         }
     }
 }
+
+/// The timer in the open notch's header: a ring while running, a popover to start or stop.
+struct FocusTimerButton: View {
+    @EnvironmentObject var vm: NotchViewModel
+    @ObservedObject private var focus = FocusTimerManager.shared
+    @ObservedObject private var music = MusicManager.shared
+    @Default(.focusTimerMinutes) private var defaultMinutes
+    @State private var showMenu = false
+
+    var body: some View {
+        let ink = music.ink
+        Button { showMenu.toggle() } label: {
+            HStack(spacing: 4) {
+                if focus.isActive {
+                    TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                        HStack(spacing: 4) {
+                            ZStack {
+                                Circle().stroke(ink.secondaryText.opacity(0.3), lineWidth: 2)
+                                Circle()
+                                    .trim(from: 0, to: focus.progressRemaining(at: timeline.date))
+                                    .stroke(NitTheme.orchid, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                            }
+                            .frame(width: 12, height: 12)
+                            Text(Self.clock(focus.remaining(at: timeline.date)))
+                                .font(NitTheme.mono(NitTheme.Size.data))
+                                .monospacedDigit()
+                                .foregroundStyle(ink.secondaryText)
+                        }
+                    }
+                } else {
+                    Image(systemName: "timer")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(ink.secondaryText)
+                }
+            }
+            .padding(.horizontal, NitTheme.Space.xs)
+            .frame(height: 26)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .help("Focus timer")
+        .accessibilityLabel(focus.isActive ? "Focus timer, \(Self.clock(focus.remaining())) left" : "Focus timer")
+        .popover(isPresented: $showMenu, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: NitTheme.Space.s) {
+                Text("Focus").font(NitTheme.titleSerif(NitTheme.Size.heading))
+                if focus.isActive {
+                    HStack {
+                        Button(focus.isPaused ? "Resume" : "Pause") { focus.togglePause() }
+                        Button("Stop", role: .destructive) {
+                            focus.stop()
+                            showMenu = false
+                        }
+                    }
+                } else {
+                    HStack {
+                        ForEach(Array(Set([15, 25, 50, defaultMinutes])).sorted(), id: \.self) { minutes in
+                            Button("\(minutes) min") {
+                                focus.start(minutes: minutes)
+                                showMenu = false
+                            }
+                        }
+                    }
+                    Text("A ring counts down beside the notch. ⌘⇧⌥F starts or pauses it from anywhere.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(NitTheme.Space.l)
+            .frame(width: 260)
+        }
+        // Keeps the notch open while the popover is up, like the battery's
+        .onChange(of: showMenu) { vm.isBatteryPopoverActive = showMenu }
+    }
+
+    /// "24:59", "1:05:00".
+    nonisolated static func clock(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded(.up))
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}

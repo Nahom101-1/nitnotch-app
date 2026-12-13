@@ -22,7 +22,47 @@ final class FocusTimerManager: ObservableObject {
 
     private var finishTask: Task<Void, Never>?
 
-    private init() {}
+    /// What's saved so a running timer survives a relaunch.
+    struct Saved: Codable, Equatable, Defaults.Serializable {
+        var endDate: Date?
+        var pausedRemaining: TimeInterval?
+        var duration: TimeInterval
+    }
+
+    private init() {
+        restore()
+    }
+
+    private func save() {
+        Defaults[.focusTimerSaved] = isActive ? Saved(endDate: endDate, pausedRemaining: pausedRemaining, duration: duration) : nil
+    }
+
+    /// Picks a saved timer back up; one that ended while NitNotch was closed is reported if recent.
+    private func restore(now: Date = Date()) {
+        guard let saved = Defaults[.focusTimerSaved] else { return }
+        duration = saved.duration
+        switch Self.resume(saved, now: now) {
+        case .running(let end):
+            schedule(endDate: end)
+        case .paused(let remaining):
+            pausedRemaining = remaining
+        case .endedRecently:
+            Task { @MainActor in self.finish() }
+        case .stale:
+            Defaults[.focusTimerSaved] = nil
+        }
+    }
+
+    enum Resume: Equatable {
+        case running(Date), paused(TimeInterval), endedRecently, stale
+    }
+
+    nonisolated static func resume(_ saved: Saved, now: Date) -> Resume {
+        if let remaining = saved.pausedRemaining { return .paused(remaining) }
+        guard let end = saved.endDate else { return .stale }
+        if end > now { return .running(end) }
+        return now.timeIntervalSince(end) < 600 ? .endedRecently : .stale
+    }
 
     var isActive: Bool { endDate != nil || pausedRemaining != nil }
     var isPaused: Bool { pausedRemaining != nil }
@@ -44,6 +84,7 @@ final class FocusTimerManager: ObservableObject {
         pausedRemaining = nil
         justFinished = false
         schedule(endDate: Date().addingTimeInterval(length))
+        Metrics.shared.count(.timersStarted)
     }
 
     func togglePause() {
@@ -55,6 +96,7 @@ final class FocusTimerManager: ObservableObject {
             endDate = nil
             finishTask?.cancel()
         }
+        save()
     }
 
     func stop() {
@@ -62,10 +104,12 @@ final class FocusTimerManager: ObservableObject {
         endDate = nil
         pausedRemaining = nil
         duration = 0
+        save()
     }
 
     private func schedule(endDate: Date) {
         self.endDate = endDate
+        save()
         finishTask?.cancel()
         finishTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(endDate.timeIntervalSinceNow, 0)))
@@ -86,4 +130,8 @@ final class FocusTimerManager: ObservableObject {
             self?.justFinished = false
         }
     }
+}
+
+extension Defaults.Keys {
+    static let focusTimerSaved = Key<FocusTimerManager.Saved?>("focusTimerSaved", default: nil)
 }
