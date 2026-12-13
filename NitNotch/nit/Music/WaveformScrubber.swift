@@ -65,7 +65,9 @@ struct WaveformScrubber: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !musicManager.isPlaying)) { timeline in
+        // The playhead moves under 2 pt a second on a typical song and the clock once a second:
+        // twice a second looks the same as 10 fps at a fifth of the redraws (dragging redraws directly)
+        TimelineView(.animation(minimumInterval: 0.5, paused: !musicManager.isPlaying)) { timeline in
             let duration = max(musicManager.songDuration, 0)
             let position = musicManager.estimatedPlaybackPosition(at: timeline.date)
             let progress = dragProgress ?? (duration > 0 ? position / duration : 0)
