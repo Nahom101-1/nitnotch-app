@@ -98,7 +98,7 @@ final class SpotifyAuth: NSObject, ObservableObject {
     }
 
     func disconnect() {
-        Task.detached { Keychain.delete(account: Self.refreshAccount, service: Self.service) }
+        Task.detached { await Keychain.delete(account: Self.refreshAccount, service: Self.service) }
         accessToken = nil
         expiry = .distantPast
         setConnected(false)
@@ -153,7 +153,7 @@ final class SpotifyAuth: NSObject, ObservableObject {
         if let refreshTask { return try await refreshTask.value }
         let task = Task {
             let refresh = await Task.detached {
-                Keychain.read(account: Self.refreshAccount, service: Self.service)
+                await Keychain.read(account: Self.refreshAccount, service: Self.service)
             }.value
             guard let refresh else {
                 self.setConnected(false)
@@ -199,7 +199,7 @@ final class SpotifyAuth: NSObject, ObservableObject {
         accessToken = token.access_token
         expiry = Date().addingTimeInterval(TimeInterval(token.expires_in))
         if let refresh = token.refresh_token {
-            await Task.detached { Keychain.write(refresh, account: Self.refreshAccount, service: Self.service) }.value
+            await Task.detached { await Keychain.write(refresh, account: Self.refreshAccount, service: Self.service) }.value
         }
         return token.access_token
     }

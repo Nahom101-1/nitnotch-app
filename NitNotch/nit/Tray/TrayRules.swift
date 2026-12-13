@@ -82,7 +82,7 @@ extension Defaults.Keys {
 @MainActor
 enum TrayRules {
     /// Screenshots and copies each keep at most this many unpinned items.
-    static let cap = 50
+    nonisolated static let cap = 50
 
     /// `item` added as the newest; an older copy of the same thing is replaced, keeping its pin.
     static func inserting(_ item: ShelfItem, into items: [ShelfItem]) -> [ShelfItem] {

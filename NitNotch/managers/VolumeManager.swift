@@ -115,21 +115,24 @@ final class VolumeManager: ObservableObject {
         return status == noErr ? id : AudioObjectID(kAudioObjectUnknown)
     }
 
-    private func property<T>(_ selector: AudioObjectPropertySelector, as initial: T) -> T? {
+    /// A Core Audio property of the output device, read as a value of `Value`'s layout.
+    private func property<Value: BitwiseCopyable>(_ selector: AudioObjectPropertySelector, as initial: Value) -> Value? {
         var address = Self.address(selector)
         guard device != kAudioObjectUnknown, AudioObjectHasProperty(device, &address) else { return nil }
         var value = initial
-        var size = UInt32(MemoryLayout<T>.size)
-        return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr ? value : nil
+        var size = UInt32(MemoryLayout<Value>.size)
+        let status = withUnsafeMutableBytes(of: &value) { AudioObjectGetPropertyData(device, &address, 0, nil, &size, $0.baseAddress!) }
+        return status == noErr ? value : nil
     }
 
-    private func setProperty<T>(_ selector: AudioObjectPropertySelector, _ value: T) {
+    private func setProperty<Value: BitwiseCopyable>(_ selector: AudioObjectPropertySelector, _ value: Value) {
         var address = Self.address(selector)
         var settable: DarwinBoolean = false
         guard device != kAudioObjectUnknown, AudioObjectHasProperty(device, &address),
               AudioObjectIsPropertySettable(device, &address, &settable) == noErr, settable.boolValue else { return }
-        var value = value
-        AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value)
+        withUnsafeBytes(of: value) { bytes in
+            _ = AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(bytes.count), bytes.baseAddress!)
+        }
     }
 
     private func readVolume() -> Float? { property(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, as: Float32(0)) }

@@ -63,7 +63,7 @@ final class TrackChangeFlash: ObservableObject {
     }
 
     private var lastAnnounced: Date?
-    static let minimumGap: TimeInterval = 10
+    nonisolated static let minimumGap: TimeInterval = 10
 
     nonisolated static func isTooSoon(after last: Date?, now: Date) -> Bool {
         guard let last else { return false }

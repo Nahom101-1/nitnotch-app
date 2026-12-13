@@ -5,6 +5,7 @@
 //  Screens recorded from real Macs (points), plus a hole-punch screen like the OLED MacBook Pro's.
 //
 
+import SwiftUI
 import XCTest
 @testable import NitNotch
 
@@ -84,5 +85,21 @@ final class GlassLookTests: XCTestCase {
     func testTheClosedNotchIsDarkerForItsSmallGlyphs() {
         XCTAssertGreaterThan(GlassLook.look(.glass, strength: 0.5, closed: true)!.darkening,
                              GlassLook.look(.glass, strength: 0.5)!.darkening)
+    }
+}
+
+final class GlassFadeTests: XCTestCase {
+    private func opacity(_ stop: Gradient.Stop) -> Double {
+        Double(NSColor(stop.color).usingColorSpace(.deviceRGB)?.alphaComponent ?? -1)
+    }
+
+    func testBlackAtTheTopAlmostClearAtTheBottom() {
+        let look = GlassLook.look(.glass, strength: 0.5)!
+        let stops = NotchGlass.fade(look, solidUntil: 0.2)
+        XCTAssertEqual(opacity(stops.first!), 1, accuracy: 0.001)
+        XCTAssertEqual(opacity(stops.first(where: { $0.location >= 0.2 })!), 1, accuracy: 0.001, "black through the camera band")
+        XCTAssertLessThan(opacity(stops.last!), 0.15, "the bottom edge is almost see-through")
+        let levels = stops.map(opacity)
+        XCTAssertEqual(levels, levels.sorted(by: >), "it only ever gets clearer going down")
     }
 }

@@ -41,7 +41,7 @@ struct PermissionsView: View {
                 PermissionRow(symbol: "dial.medium", title: "Accessibility",
                               detail: "Volume and brightness in the notch instead of the system HUD.",
                               granted: accessibility) {
-                    await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true)
+                    _ = await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true)
                     accessibility = await XPCHelperClient.shared.isAccessibilityAuthorized()
                 }
                 PermissionRow(symbol: "camera.viewfinder", title: "Screenshots folder",

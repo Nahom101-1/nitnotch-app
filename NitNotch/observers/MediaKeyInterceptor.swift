@@ -185,7 +185,7 @@ final class MediaKeyInterceptor {
         switch key {
         case .volumeUp, .volumeDown, .mute:
             coordinator.toggleSneakPeek(status: true, type: .volume, value: CGFloat(VolumeManager.shared.rawVolume))
-        case .brightnessUp, .brightnessDown where !command:
+        case .brightnessUp where !command, .brightnessDown where !command:
             coordinator.toggleSneakPeek(status: true, type: .brightness, value: CGFloat(BrightnessManager.shared.rawBrightness))
         default:
             coordinator.toggleSneakPeek(status: true, type: .backlight, value: CGFloat(KeyboardBacklightManager.shared.rawBrightness))

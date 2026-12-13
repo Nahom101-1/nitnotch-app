@@ -47,8 +47,9 @@ struct CoverWash: View {
         return GlassLook.look(material, strength: strength, closed: !open)
     }
 
-    /// Full strength on Now Playing; a quieter wash behind the other tabs.
-    private var washStrength: Double { (coordinator.currentView == .home ? 1 : 0.5) * (glass == nil ? 1 : 0.55) }
+    /// Full strength on Now Playing; a quieter wash behind the other tabs. On glass the album
+    /// only tints: a full wash would make the bottom edge, which should be clearest, opaque.
+    private var washStrength: Double { (coordinator.currentView == .home ? 1 : 0.5) * (glass == nil ? 1 : 0.22) }
 
     var body: some View {
         let palette = musicManager.coverPalette
@@ -56,8 +57,9 @@ struct CoverWash: View {
             if let glass {
                 NotchGlass(look: glass,
                            tint: tintWithAlbum && musicManager.isMusicActive ? musicManager.coverPalette.background : nil,
-                           // A real notch's camera housing is black: the panel grows out of it
-                           band: vm.notchKind == .pill || vm.notchState == .closed ? nil : (notchBand, blackUntil))
+                           // Black where it meets the screen edge (pixels off, like the camera
+                           // housing), clearing towards the bottom; a pill floats free
+                           solidUntil: vm.notchKind == .pill ? nil : (vm.notchState == .open ? notchBand : 0))
                     .transition(.opacity)
             } else {
                 Color.black

@@ -63,36 +63,52 @@ struct GlassLook: Equatable {
     static var current: GlassLook? { look(Defaults[.notchMaterial], strength: Defaults[.glassStrength]) }
 }
 
-/// The glass behind the notch's contents: the system glass, the darkening, and (on a screen
-/// with a real notch) a black band level with the camera that fades into the glass.
+/// The glass behind the notch's contents, as one vertical fade: solid black where the
+/// notch meets the top of the screen (pixels off, like the camera housing), then easing
+/// off until the bottom edge is almost clear.
 struct NotchGlass: View {
     let look: GlassLook
     var tint: Color?
-    /// Fractions of the height: solid black down to `blackUntil`, glass from `clearFrom`.
-    var band: (blackUntil: CGFloat, clearFrom: CGFloat)?
+    /// The fraction of the height that's solid black before the fade starts (0: the fade
+    /// starts right at the screen edge). nil for a floating pill, which doesn't touch the edge.
+    var solidUntil: CGFloat?
 
     var body: some View {
         ZStack {
             GlassBackdrop(clear: look.clearGlass, tint: tint.map(NSColor.init))
-            Color.black.opacity(look.darkening)
-            if let band {
-                LinearGradient(stops: [.init(color: .black, location: 0),
-                                       .init(color: .black, location: band.blackUntil),
-                                       .init(color: .clear, location: max(band.clearFrom, band.blackUntil + 0.01))],
-                               startPoint: .top, endPoint: .bottom)
-            }
+            LinearGradient(stops: Self.fade(look, solidUntil: solidUntil), startPoint: .top, endPoint: .bottom)
         }
+    }
+
+    /// The darkening from top to bottom: 1 (black) through `solidUntil`, then a curve down to
+    /// the bottom edge's level, which the material and strength set.
+    static func fade(_ look: GlassLook, solidUntil: CGFloat?) -> [Gradient.Stop] {
+        let bottom = max(0.04, look.darkening * 0.3)
+        // A pill floats free: no black edge, just darker at the top than the bottom
+        let start = solidUntil ?? 0
+        let top = solidUntil == nil ? min(1, look.darkening * 1.6) : 1
+        var stops: [Gradient.Stop] = []
+        if start > 0 { stops.append(.init(color: .black.opacity(top), location: 0)) }
+        for step in 0...6 {
+            let u = Double(step) / 6
+            // Eased: the upper part (title, controls) stays readable, the bottom clears
+            let level = bottom + (top - bottom) * pow(1 - u, 1.8)
+            stops.append(.init(color: .black.opacity(level), location: start + (1 - start) * u))
+        }
+        return stops
     }
 }
 
-/// The light catching the glass's edge: brighter at the top left, fading round the shape.
+/// The light catching the glass's lower edge; nothing along the black top.
 struct GlassRim<S: Shape>: View {
     let shape: S
 
     var body: some View {
         shape
-            .stroke(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.06), .white.opacity(0.14)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+            .stroke(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.35),
+                                           .init(color: .white.opacity(0.1), location: 0.7),
+                                           .init(color: .white.opacity(0.3), location: 1)],
+                                   startPoint: .top, endPoint: .bottom),
                     lineWidth: 1)
             .allowsHitTesting(false)
     }
