@@ -61,9 +61,13 @@ class BatteryStatusViewModel: ObservableObject {
             }
 
         case .batteryLevelChanged(let level):
-            print("🔋 Battery level: \(Int(level))%")
+            let previous = self.levelBattery
             withAnimation {
                 self.levelBattery = level
+            }
+            if let alert = Self.levelAlert(from: previous, to: level, pluggedIn: self.isPluggedIn),
+               Defaults[.showPowerStatusNotifications] {
+                Self.announce(alert)
             }
 
         case .lowPowerModeChanged(let isEnabled):
@@ -134,4 +138,38 @@ class BatteryStatusViewModel: ObservableObject {
         }
     }
 
+}
+
+// MARK: - Low and full
+
+enum BatteryLevelAlert: Equatable {
+    case low(Int)
+    case full
+}
+
+extension BatteryStatusViewModel {
+    /// Crossing 20 % or 10 % on battery, or reaching 100 % while plugged in, once per crossing.
+    nonisolated static func levelAlert(from previous: Float, to current: Float, pluggedIn: Bool) -> BatteryLevelAlert? {
+        // The first reading after launch starts from 0; that's not a crossing
+        guard previous > 0 else { return nil }
+        if !pluggedIn {
+            for threshold in [10, 20] where previous > Float(threshold) && current <= Float(threshold) {
+                return .low(threshold)
+            }
+            return nil
+        }
+        return previous < 100 && current >= 100 ? .full : nil
+    }
+
+    @MainActor
+    static func announce(_ alert: BatteryLevelAlert) {
+        switch alert {
+        case .low(let threshold):
+            PingCenter.shared.post(title: "Battery low", detail: "\(threshold)% left", status: .fail, prominent: true,
+                                   duration: 8, tag: "battery", badge: "\(threshold)%")
+        case .full:
+            PingCenter.shared.post(title: "Fully charged", detail: "You can unplug", status: .ok, prominent: true,
+                                   duration: 6, tag: "battery", badge: "100%")
+        }
+    }
 }
