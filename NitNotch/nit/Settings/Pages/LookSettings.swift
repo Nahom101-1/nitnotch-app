@@ -290,6 +290,7 @@ private struct NotchMaterialSection: View {
     @Default(.notchMaterial) private var material
     @Default(.glassStrength) private var strength
     @Default(.glassTint) private var tint
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Section {
@@ -316,6 +317,8 @@ private struct NotchMaterialSection: View {
         } footer: {
             Text(material == .solid
                  ? "Solid black, like the camera housing."
+                 : reduceTransparency
+                 ? "Reduce transparency is on in Accessibility settings, so the notch stays solid black."
                  : "Liquid Glass: black through the top row, where the notch meets the screen edge, clearing towards the bottom so what's behind shows through.")
                 .font(.caption)
                 .foregroundStyle(.secondary)

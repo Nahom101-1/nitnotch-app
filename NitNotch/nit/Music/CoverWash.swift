@@ -38,12 +38,14 @@ struct CoverWash: View {
     @Default(.notchMaterial) private var material
     @Default(.glassStrength) private var strength
     @Default(.glassTint) private var tintWithAlbum
+    /// Accessibility → Display → Reduce transparency: the notch stays solid.
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     /// The glass to draw, if any. Open: always (unless solid). Closed: only where there's no
     /// camera housing to match (a floating pill, NitNotch's own notch); a real notch is black.
     private var glass: GlassLook? {
         let open = vm.notchState == .open
-        guard open || vm.notchKind != .hardwareNotch else { return nil }
+        guard !reduceTransparency, open || vm.notchKind != .hardwareNotch else { return nil }
         return GlassLook.look(material, strength: strength, closed: !open)
     }
 
