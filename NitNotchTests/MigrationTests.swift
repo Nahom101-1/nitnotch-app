@@ -73,4 +73,14 @@ final class MigrationTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: old.appendingPathComponent("items.json").path))
         try? FileManager.default.removeItem(at: support)
     }
+
+    func testOldPlayLogIsDeleted() throws {
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: support) }
+        let log = support.appendingPathComponent("NitNotch/listening.json")
+        try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("[]".utf8).write(to: log)
+        Migrations.run(defaults, domain: suite, support: support)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: log.path))
+    }
 }

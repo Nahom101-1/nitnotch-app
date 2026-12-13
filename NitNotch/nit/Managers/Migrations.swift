@@ -51,7 +51,12 @@ enum Migrations {
             defaults.set(NotchMaterial.solid.rawValue, forKey: "notchMaterial")
         }
         defaults.removeObject(forKey: "trayGlass")
-        if let support { copyShelfDirectory(in: support) }
+        if let support {
+            copyShelfDirectory(in: support)
+            // The play log behind the removed "Today's soundtrack": nothing reads it, and it
+            // shouldn't keep a record of what someone listens to
+            try? FileManager.default.removeItem(at: support.appendingPathComponent("NitNotch/listening.json"))
+        }
     }
 
     /// Copies the shelf from Application Support/boringNotch to Application Support/NitNotch.
