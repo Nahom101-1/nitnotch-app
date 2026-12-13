@@ -256,6 +256,17 @@ struct VinylBloomPlayer: View {
                 .transition(.opacity)
             }
             Button {
+                OutputMenu.show()
+            } label: {
+                Image(systemName: "airplay.audio")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.secondaryText)
+                    .frame(width: 24, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .help("Play sound through…")
+            .accessibilityLabel("Sound output")
+            Button {
                 showLyrics.toggle()
             } label: {
                 Image(systemName: showLyrics ? "music.note" : "quote.bubble")
