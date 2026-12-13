@@ -193,6 +193,9 @@
           <li>Scroll to <i>"NitNotch was blocked…"</i> and click <b>Open Anyway</b>.</li>
           <li>Confirm with your password or Touch ID.</li>
         </ol>
+        <p>The button only shows for about an hour after you try to open NitNotch. If it's gone, open NitNotch again first.</p>
+        <p>If macOS says NitNotch is <i>"damaged"</i> instead, there's no button. Paste this into Terminal, then open NitNotch again:</p>
+        <pre><code>xattr -dr com.apple.quarantine /Applications/NitNotch.app</code></pre>
       </details>
     </section>
 
