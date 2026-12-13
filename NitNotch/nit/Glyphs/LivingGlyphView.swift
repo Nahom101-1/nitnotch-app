@@ -245,16 +245,9 @@ enum FocusTimerGlyph {
         @ObservedObject var focus = FocusTimerManager.shared
         var body: some View {
             GlyphClock { _ in
-                let remaining = focus.justFinished ? 0 : focus.progressRemaining()
-                ZStack {
-                    Circle().stroke(NitTheme.orchid.opacity(0.25), lineWidth: 2)
-                    Circle()
-                        .trim(from: 0, to: remaining)
-                        .stroke(NitTheme.orchid, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                .padding(2)
-                .opacity(focus.isPaused ? 0.5 : 1)
+                FocusRing(progress: focus.justFinished ? 0 : focus.progressRemaining(), lineWidth: 2)
+                    .padding(1)
+                    .opacity(focus.isPaused ? 0.5 : 1)
             }
         }
     }
@@ -608,5 +601,32 @@ enum GlyphAccessibility {
         case .musicFeedback(let feedback):
             return feedback.label.capitalized
         }
+    }
+}
+
+/// The focus timer as a ring that closes around the album cover while music plays,
+/// in a colour picked to stand out against that cover.
+struct FocusRing: View {
+    let progress: Double
+    var lineWidth: CGFloat = 2
+    @ObservedObject private var music = MusicManager.shared
+
+    var body: some View {
+        let ring = music.timerRing
+        ZStack {
+            if music.isMusicActive {
+                Image(nsImage: music.albumArt)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .clipShape(Circle())
+                    .padding(lineWidth + 1)
+            }
+            Circle().stroke(ring.opacity(0.25), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(ring, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .animation(NitMotion.morph, value: ring)
     }
 }

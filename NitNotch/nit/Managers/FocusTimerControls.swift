@@ -59,14 +59,8 @@ struct FocusTimerButton: View {
                 if focus.isActive {
                     TimelineView(.periodic(from: .now, by: 1)) { timeline in
                         HStack(spacing: 4) {
-                            ZStack {
-                                Circle().stroke(ink.secondaryText.opacity(0.3), lineWidth: 2)
-                                Circle()
-                                    .trim(from: 0, to: focus.progressRemaining(at: timeline.date))
-                                    .stroke(NitTheme.orchid, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                                    .rotationEffect(.degrees(-90))
-                            }
-                            .frame(width: 13, height: 13)
+                            FocusRing(progress: focus.progressRemaining(at: timeline.date), lineWidth: 1.8)
+                                .frame(width: 17, height: 17)
                             Text(Self.short(focus.remaining(at: timeline.date)))
                                 .font(NitTheme.mono(NitTheme.Size.data))
                                 .monospacedDigit()

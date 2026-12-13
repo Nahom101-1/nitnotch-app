@@ -6,6 +6,7 @@
 //  top (so it merges with the camera housing) into the cover's own colour.
 //
 
+import AppKit
 import SwiftUI
 
 struct CoverWash: View {
@@ -83,4 +84,29 @@ extension MusicManager {
     /// Colours for anything drawn in the open notch: the cover's while music is around,
     /// moonlight on black otherwise. Views read this instead of picking system greys.
     var ink: CoverPalette { isMusicActive ? coverPalette : .neutral }
+}
+
+extension CoverPalette {
+    /// A colour that stands out against a cover: the opposite hue of its main colour, vivid
+    /// and bright. Grey and black-and-white covers have no hue to oppose, so they use their
+    /// own vivid accent if they have one, else coral.
+    static func contrast(for clusters: [ColorCluster]) -> NSColor {
+        let fallback = NSColor(NitTheme.coral)
+        let colourful = clusters.filter { $0.color.hsb.s >= 0.25 && $0.color.hsb.b >= 0.2 }
+        guard let main = colourful.max(by: { $0.weight < $1.weight }) else { return fallback }
+        let (h, s, _) = main.color.hsb
+        // A cover that's mostly grey with one bright accent: that accent already pops
+        let weightOfColour = colourful.reduce(0) { $0 + $1.weight }
+        if weightOfColour < 0.25 { return NSColor(hue: h, saturation: max(s, 0.65), brightness: 0.95, alpha: 1) }
+        let opposite = (h + 0.5).truncatingRemainder(dividingBy: 1)
+        return NSColor(hue: opposite, saturation: min(max(s, 0.6), 0.85), brightness: 0.95, alpha: 1)
+    }
+}
+
+extension MusicManager {
+    /// The focus timer's ring: opposite the cover while music plays, violet otherwise.
+    var timerRing: Color {
+        guard isMusicActive, let clusters = coverRender?.clusters, !clusters.isEmpty else { return NitTheme.orchid }
+        return Color(nsColor: CoverPalette.contrast(for: clusters))
+    }
 }

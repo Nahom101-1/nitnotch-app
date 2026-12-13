@@ -42,12 +42,19 @@ struct VinylBloomPlayer: View {
                         titleBlock
                             .notchReveal(.text)
                         Spacer(minLength: 6)
-                        HStack(alignment: .center, spacing: 14) {
-                            WaveformScrubber()
-                            controls
+                        if musicManager.songTitle.isEmpty {
+                            // Nothing loaded: a way to start, instead of controls with nothing to control
+                            openMusicApp
+                                .notchReveal(.controls)
+                                .transition(.opacity)
+                        } else {
+                            HStack(alignment: .center, spacing: 14) {
+                                WaveformScrubber()
+                                controls
+                            }
+                            .notchReveal(.controls)
+                            .transition(.opacity)
                         }
-                        .notchReveal(.controls)
-                        .transition(.opacity)
                     }
                 }
                 .frame(height: Self.sleeve)
@@ -64,6 +71,35 @@ struct VinylBloomPlayer: View {
         }
         .onChange(of: style) { showLyrics = style == .lyrics }
         .animation(NitMotion.morph, value: style)
+    }
+
+    /// The app the chosen music source belongs to, to open when nothing is loaded.
+    private var musicApp: (name: String, bundleID: String)? {
+        switch Defaults[.mediaController] {
+        case .spotify: ("Spotify", "com.spotify.client")
+        case .appleMusic: ("Music", "com.apple.Music")
+        case .youtubeMusic: ("YouTube Music", "com.github.th-ch.youtube-music")
+        case .nowPlaying:
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.spotify.client") != nil
+                ? ("Spotify", "com.spotify.client") : ("Music", "com.apple.Music")
+        }
+    }
+
+    /// Opens the music app (never presses play).
+    @ViewBuilder
+    private var openMusicApp: some View {
+        if let app = musicApp, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleID) {
+            Button {
+                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+            } label: {
+                Label("Open \(app.name)", systemImage: "arrow.up.forward.app")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(palette.primaryText)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .nitGlass(in: Capsule(), tint: nil, fallback: palette.surface)
+            }
+            .buttonStyle(PressScaleButtonStyle())
+        }
     }
 
     /// The album sleeve's side; the record peeks out beside it.
@@ -95,7 +131,7 @@ struct VinylBloomPlayer: View {
     }
 
     private var subtitle: String {
-        if musicManager.songTitle.isEmpty { return "Play something in Spotify, Music or your browser." }
+        if musicManager.songTitle.isEmpty { return "Play a song and it shows up here." }
         let parts = [musicManager.artistName, musicManager.album].filter { !$0.isEmpty }
         return parts.joined(separator: " — ")
     }
