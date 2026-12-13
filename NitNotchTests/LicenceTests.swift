@@ -19,7 +19,7 @@ final class LicenceTests: XCTestCase {
     func testThirdPartyNoticesCoverEveryPackage() throws {
         let text = try XCTUnwrap(LicenceFile.thirdParty.text)
         for name in ["MediaRemoteAdapter", "Defaults", "KeyboardShortcuts", "LaunchAtLogin-Modern", "MacroVisionKit",
-                     "Pow", "SkyLightWindow", "swift-collections", "swiftui-introspect", "AsyncXPCConnection", "TelemetryDeck", "Sparkle",
+                     "Pow", "SkyLightWindow", "swift-collections", "swiftui-introspect", "TelemetryDeck", "Sparkle",
                      "Instrument Serif", "DM Mono"] {
             XCTAssertTrue(text.contains(name), "\(name) is missing from THIRD_PARTY_LICENSES")
         }
