@@ -2,64 +2,49 @@
 //  TabSelectionView.swift
 //  NitNotch
 //
-//  Created by Hugo Persson on 2024-08-25.
+//  The open notch's tabs: Now Playing, and the Tray and Calendar when they're turned on.
 //
 
 import Defaults
 import SwiftUI
 
 struct TabModel: Identifiable {
-    let id = UUID()
     let label: String
     let icon: String
     let view: NotchViews
+    var id: String { label }
 }
 
-let tabs = [
-    TabModel(label: "Now Playing", icon: "music.note", view: .home),
-    TabModel(label: "Tray", icon: "tray.fill", view: .shelf),
-    TabModel(label: "Calendar", icon: "calendar", view: .calendar)
-]
-
-/// Tabs whose feature is turned on; Now Playing is always available.
+/// The tabs whose feature is on; Now Playing always is.
 var enabledTabs: [TabModel] {
-    tabs.filter { tab in
-        switch tab.view {
-        case .home: return true
-        case .shelf: return Defaults[.showShelf]
-        case .calendar: return Defaults[.showCalendar]
-        }
-    }
+    var tabs = [TabModel(label: "Now Playing", icon: "music.note", view: .home)]
+    if Defaults[.showShelf] { tabs.append(TabModel(label: "Tray", icon: "tray.fill", view: .shelf)) }
+    if Defaults[.showCalendar] { tabs.append(TabModel(label: "Calendar", icon: "calendar", view: .calendar)) }
+    return tabs
 }
 
 struct TabSelectionView: View {
-    @ObservedObject var coordinator = NotchCoordinator.shared
-    @ObservedObject var musicManager = MusicManager.shared
-    @Namespace var animation
+    @ObservedObject private var coordinator = NotchCoordinator.shared
+    @ObservedObject private var music = MusicManager.shared
+    /// The selection pill slides between tabs.
+    @Namespace private var pill
 
     var body: some View {
-        let ink = musicManager.ink
+        let ink = music.ink
         HStack(spacing: 2) {
             ForEach(enabledTabs) { tab in
-                TabButton(label: tab.label, icon: tab.icon, selected: coordinator.currentView == tab.view) {
-                    withAnimation(NitMotion.quick) {
-                        coordinator.currentView = tab.view
-                    }
+                let selected = coordinator.currentView == tab.view
+                TabButton(label: tab.label, icon: tab.icon, selected: selected) {
+                    withAnimation(NitMotion.quick) { coordinator.currentView = tab.view }
                 }
                 .frame(height: 22)
-                .foregroundStyle(tab.view == coordinator.currentView ? ink.primaryText : ink.secondaryText)
+                .foregroundStyle(selected ? ink.primaryText : ink.secondaryText)
                 .background {
-                    if tab.view == coordinator.currentView {
-                        Capsule()
-                            .fill(ink.surface)
-                            .matchedGeometryEffect(id: "capsule", in: animation)
+                    if selected {
+                        Capsule().fill(ink.surface).matchedGeometryEffect(id: "pill", in: pill)
                     }
                 }
             }
         }
     }
-}
-
-#Preview {
-    NotchHeader().environmentObject(NotchViewModel())
 }

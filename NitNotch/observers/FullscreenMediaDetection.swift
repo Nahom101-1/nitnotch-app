@@ -2,58 +2,50 @@
 //  FullscreenMediaDetection.swift
 //  NitNotch
 //
-//  Created by Richard Kunkli on 06/09/2024.
+//  Which displays have a full-screen app in front, for the notch to step aside. With "only
+//  for the music app", only a full-screen player counts (a video, the music app itself):
+//  a full-screen editor or terminal keeps the timer, lyrics and alerts.
 //
 
-import Foundation
 import Combine
+import Foundation
 import Defaults
 import MacroVisionKit
 
 @MainActor
 final class FullscreenMediaDetector: ObservableObject {
     static let shared = FullscreenMediaDetector()
-    
-    @Published var fullscreenStatus: [String: Bool] = [:]
-    
-    private var monitorTask: Task<Void, Never>?
-    
+
+    /// By display UUID: whether the notch should step aside there.
+    @Published private(set) var fullscreenStatus: [String: Bool] = [:]
+
+    private var spaces: [FullScreenMonitor.SpaceInfo] = []
+    private var watching: Task<Void, Never>?
+    private var cancellables = Set<AnyCancellable>()
+
     private init() {
-        startMonitoring()
-    }
-    
-    deinit {
-        monitorTask?.cancel()
-    }
-    
-    private func startMonitoring() {
-        monitorTask = Task { @MainActor in
-            let stream = await FullScreenMonitor.shared.spaceChanges()
-            for await spaces in stream {
-                updateStatus(with: spaces)
+        watching = Task {
+            for await spaces in await FullScreenMonitor.shared.spaceChanges() {
+                self.spaces = spaces
+                decide()
             }
         }
+        // The player or the setting changing can change the answer without a Space changing
+        MusicManager.shared.$bundleIdentifier.removeDuplicates().map { _ in }
+            .merge(with: Defaults.publisher(.hideNotchOption, options: []).map { _ in })
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.decide() }
+            .store(in: &cancellables)
     }
-    
-    private func updateStatus(with spaces: [MacroVisionKit.FullScreenMonitor.SpaceInfo]) {
-        var newStatus: [String: Bool] = [:]
-        
+
+    private func decide() {
+        let onlyMusic = Defaults[.hideNotchOption] == .nowPlayingOnly
+        let player = MusicManager.shared.bundleIdentifier
+        var status: [String: Bool] = [:]
         for space in spaces {
-            if let uuid = space.screenUUID {
-                let shouldDetect: Bool
-                if Defaults[.hideNotchOption] == .nowPlayingOnly {
-                    // Only a full-screen player (a video, the music app) hides the notch; with
-                    // nothing playing there's nothing to hide for, so a full-screen terminal or
-                    // editor keeps the timer, lyrics and alerts
-                    shouldDetect = MusicManager.shared.bundleIdentifier.map { space.runningApps.contains($0) } ?? false
-                } else {
-                    shouldDetect = true
-                }
-                newStatus[uuid] = shouldDetect
-            }
+            guard let screen = space.screenUUID else { continue }
+            status[screen] = onlyMusic ? player.map(space.runningApps.contains) ?? false : true
         }
-        
-        self.fullscreenStatus = newStatus
+        if status != fullscreenStatus { fullscreenStatus = status }
     }
 }
-
