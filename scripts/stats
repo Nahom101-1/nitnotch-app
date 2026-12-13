@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Downloads of NitNotch, from GitHub's counters on the public releases repo.
+#
+#   scripts/stats            every release, its files and download counts
+#
+# Counts are raw: every download, including repeats and update checks that download.
+# For active users and feature use, see TelemetryDeck; for trials and sales, Polar.
+
+set -euo pipefail
+REPO="${NITNOTCH_RELEASES_REPO:-Nahom101-1/nitnotch-releases}"
+
+gh api "repos/$REPO/releases" --paginate --jq '.[] | {tag: .tag_name, date: .published_at, assets: [.assets[] | {name, n: .download_count}]}' |
+python3 -c '
+import json, sys
+releases = [json.loads(line) for line in sys.stdin if line.strip()]
+total = 0
+for r in releases:
+    dmgs = sum(a["n"] for a in r["assets"] if a["name"].endswith(".dmg"))
+    total += dmgs
+    print(f"{r[\"tag\"]:10} {r[\"date\"][:10]}   {dmgs:6d} app downloads")
+    for a in r["assets"]:
+        print(f"    {a[\"n\"]:6d}  {a[\"name\"]}")
+print(f"\nAll releases: {total} app downloads")
+'
