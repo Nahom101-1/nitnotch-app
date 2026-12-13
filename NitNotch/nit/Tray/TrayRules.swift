@@ -1,0 +1,122 @@
+//
+//  TrayRules.swift
+//  NitNotch
+//
+//  What the Tray keeps and for how long, as plain functions over the item list so they
+//  can be tested: duplicates move to the front, screenshots and copies expire unless
+//  pinned, and each of those is capped. Dropped files stay until the user removes them.
+//
+
+import Defaults
+import Foundation
+
+enum TrayFilter: String, CaseIterable, Identifiable {
+    case all, screenshots, copied, files
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .screenshots: "Screenshots"
+        case .copied: "Copied"
+        case .files: "Files"
+        }
+    }
+
+    @MainActor
+    func matches(_ item: ShelfItem) -> Bool {
+        switch self {
+        case .all: true
+        case .screenshots: item.source == .screenshot
+        case .copied: item.source == .copied
+        case .files: item.source == .dropped
+        }
+    }
+}
+
+/// How long unpinned screenshots and copies stay.
+enum TrayClearAfter: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case hour, day, week, never
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .hour: "After an hour"
+        case .day: "After a day"
+        case .week: "After a week"
+        case .never: "Never"
+        }
+    }
+
+    var interval: TimeInterval? {
+        switch self {
+        case .hour: 3600
+        case .day: 86_400
+        case .week: 7 * 86_400
+        case .never: nil
+        }
+    }
+}
+
+extension Defaults.Keys {
+    /// Hold new screenshots in the Tray.
+    static let trayScreenshots = Key<Bool>("trayScreenshots", default: true)
+    /// Keep a history of what's copied.
+    static let trayClipboard = Key<Bool>("trayClipboard", default: true)
+    /// Keep copied items after NitNotch quits (off: they live in memory only).
+    static let trayRememberCopies = Key<Bool>("trayRememberCopies", default: false)
+    static let trayClearAfter = Key<TrayClearAfter>("trayClearAfter", default: .day)
+    /// Apps whose copies never enter the Tray, by bundle ID.
+    static let trayExcludedApps = Key<[String]>("trayExcludedApps", default: [
+        "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
+        "com.apple.keychainaccess", "com.apple.Passwords", "com.lastpass.LastPass", "com.dashlane.dashlanephonefinal",
+    ])
+    /// Security-scoped access to the screenshots folder, granted once by the user.
+    static let screenshotsFolderBookmark = Key<Data?>("screenshotsFolderBookmark", default: nil)
+}
+
+@MainActor
+enum TrayRules {
+    /// Screenshots and copies each keep at most this many unpinned items.
+    static let cap = 50
+
+    /// `item` added as the newest; an older copy of the same thing is replaced, keeping its pin.
+    static func inserting(_ item: ShelfItem, into items: [ShelfItem]) -> [ShelfItem] {
+        var next = item
+        var rest = items
+        if let index = rest.firstIndex(where: { $0.identityKey == item.identityKey }) {
+            next.pinned = next.pinned || rest[index].pinned
+            rest.remove(at: index)
+        }
+        return rest + [next]
+    }
+
+    /// Unpinned screenshots and copies older than `after`. Dropped files never expire.
+    static func expired(_ items: [ShelfItem], now: Date, after: TimeInterval?) -> Set<UUID> {
+        guard let after else { return [] }
+        return Set(items.filter { !$0.pinned && $0.source != .dropped && now.timeIntervalSince($0.addedAt) > after }
+            .map(\.id))
+    }
+
+    /// The oldest unpinned screenshots and copies beyond the cap.
+    static func overCap(_ items: [ShelfItem], cap: Int = cap) -> Set<UUID> {
+        var drop: Set<UUID> = []
+        for source in [TraySource.screenshot, .copied] {
+            let unpinned = items.filter { $0.source == source && !$0.pinned }.sorted { $0.addedAt < $1.addedAt }
+            drop.formUnion(unpinned.dropLast(cap).map(\.id))
+        }
+        return drop
+    }
+
+    /// What goes to disk: copies only when the user asked to remember them (or pinned them).
+    static func persisted(_ items: [ShelfItem], rememberCopies: Bool) -> [ShelfItem] {
+        rememberCopies ? items : items.filter { $0.source != .copied || $0.pinned }
+    }
+
+    /// Newest first, for display.
+    static func ordered(_ items: [ShelfItem], filter: TrayFilter) -> [ShelfItem] {
+        items.filter(filter.matches).sorted { $0.addedAt > $1.addedAt }
+    }
+}

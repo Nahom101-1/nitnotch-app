@@ -4,15 +4,18 @@
 //
 //  Created by Alexander on 2025-10-09.
 
-import Foundation
 import AppKit
+import Defaults
+import Foundation
 
 @MainActor
 final class ShelfStateViewModel: ObservableObject {
     static let shared = ShelfStateViewModel()
 
     @Published private(set) var items: [ShelfItem] = [] {
-        didSet { ShelfPersistenceService.shared.save(items) }
+        didSet {
+            ShelfPersistenceService.shared.save(TrayRules.persisted(items, rememberCopies: Defaults[.trayRememberCopies]))
+        }
     }
 
     @Published var isLoading: Bool = false
@@ -52,6 +55,43 @@ final class ShelfStateViewModel: ObservableObject {
     func removeAll() {
         items.forEach { $0.cleanupStoredData() }
         items = []
+    }
+
+    // MARK: - Tray
+
+    /// Adds a screenshot or a copy as the newest item, then trims to the caps.
+    func hold(_ item: ShelfItem) {
+        var next = TrayRules.inserting(item, into: items)
+        let over = TrayRules.overCap(next)
+        next.filter { over.contains($0.id) }.forEach { $0.cleanupStoredData() }
+        next.removeAll { over.contains($0.id) }
+        items = next
+    }
+
+    func setPinned(_ item: ShelfItem, _ pinned: Bool) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        items[index].pinned = pinned
+    }
+
+    /// Clears unpinned screenshots and copies past their time.
+    func clearExpired(now: Date = Date()) {
+        let gone = TrayRules.expired(items, now: now, after: Defaults[.trayClearAfter].interval)
+        guard !gone.isEmpty else { return }
+        items.filter { gone.contains($0.id) }.forEach { $0.cleanupStoredData() }
+        items.removeAll { gone.contains($0.id) }
+    }
+
+    private var expiryTask: Task<Void, Never>?
+
+    /// Checks for expired items every minute while NitNotch runs.
+    func startExpiry() {
+        expiryTask?.cancel()
+        expiryTask = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.clearExpired()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
     }
 
     func updateBookmark(for item: ShelfItem, bookmark: Data) {

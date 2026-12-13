@@ -48,15 +48,47 @@ enum ShelfItemKind: Codable, Equatable, Sendable {
 
 }
 
+/// How an item got into the Tray; decides how long it stays and which filter shows it.
+enum TraySource: String, Codable, Sendable {
+    /// Dropped on the notch: kept until removed.
+    case dropped
+    /// A new screenshot, held automatically.
+    case screenshot
+    /// Something copied, kept in memory unless the user asks to remember copies.
+    case copied
+}
+
 @MainActor
 struct ShelfItem: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     var kind: ShelfItemKind
     var isTemporary: Bool
-    init(id: UUID = UUID(), kind: ShelfItemKind, isTemporary: Bool = false) {
+    var source: TraySource
+    var addedAt: Date
+    /// Pinned items are never cleared automatically.
+    var pinned: Bool
+
+    init(id: UUID = UUID(), kind: ShelfItemKind, isTemporary: Bool = false,
+         source: TraySource = .dropped, addedAt: Date = Date(), pinned: Bool = false) {
         self.id = id
         self.kind = kind
         self.isTemporary = isTemporary
+        self.source = source
+        self.addedAt = addedAt
+        self.pinned = pinned
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, kind, isTemporary, source, addedAt, pinned }
+
+    // Shelf items saved before the Tray have no source, date or pin: they were dropped, just now
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        kind = try container.decode(ShelfItemKind.self, forKey: .kind)
+        isTemporary = try container.decodeIfPresent(Bool.self, forKey: .isTemporary) ?? false
+        source = try container.decodeIfPresent(TraySource.self, forKey: .source) ?? .dropped
+        addedAt = try container.decodeIfPresent(Date.self, forKey: .addedAt) ?? Date()
+        pinned = try container.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
     }
     
     var displayName: String {
