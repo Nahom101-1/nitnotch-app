@@ -146,6 +146,19 @@ final class XPCHelperClient: NSObject {
         }
     }
     
+    // MARK: - Dock badges
+
+    nonisolated func dockBadges() async -> [String: String] {
+        do {
+            let service = await MainActor.run { ensureRemoteService() }
+            return try await service.withContinuation { service, continuation in
+                service.dockBadges { badges in continuation.resume(returning: badges) }
+            }
+        } catch {
+            return [:]
+        }
+    }
+
     // MARK: - Keyboard Brightness
     
     nonisolated func isKeyboardBrightnessAvailable() async -> Bool {

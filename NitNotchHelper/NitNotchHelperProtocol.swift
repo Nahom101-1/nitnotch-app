@@ -20,6 +20,8 @@ import Foundation
     func isScreenBrightnessAvailable(with reply: @escaping (Bool) -> Void)
     func currentScreenBrightness(with reply: @escaping (NSNumber?) -> Void)
     func setScreenBrightness(_ value: Float, with reply: @escaping (Bool) -> Void)
+    // The red unread badges on Dock icons, by bundle ID (read through Accessibility)
+    func dockBadges(with reply: @escaping ([String: String]) -> Void)
 }
 
 /*

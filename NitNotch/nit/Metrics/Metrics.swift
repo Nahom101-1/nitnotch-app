@@ -18,7 +18,7 @@ import TelemetryDeck
 enum UsageCounter: String, CaseIterable {
     case notchOpens, peeks, tabHome, tabShelf, tabCalendar, tabClips
     case shelfDrops, screenshotsHeld, downloadsHeld, clipsRecopied, timersStarted, meetingsJoined
-    case agentAlerts, terminalAlerts, ciAlerts
+    case agentAlerts, terminalAlerts, ciAlerts, unreadAlerts
 }
 
 /// One day's counts, kept until the next day starts and they're sent as a summary.

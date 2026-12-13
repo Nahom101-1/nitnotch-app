@@ -316,6 +316,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         FolderWatcher.downloads.start()
         GitHubActionsWatcher.shared.start()
         UpcomingEvents.shared.start()
+        UnreadWatcher.shared.start()
         ShelfStateViewModel.shared.startExpiry()
         _ = Updates.shared
 

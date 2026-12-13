@@ -5,6 +5,7 @@
 //  Created by Alexander on 2025-11-16.
 //
 
+import AppKit
 import Foundation
 import ApplicationServices
 import IOKit
@@ -14,6 +15,32 @@ class NitNotchHelper: NSObject, NitNotchHelperProtocol {
     
     @objc func isAccessibilityAuthorized(with reply: @escaping (Bool) -> Void) {
         reply(AXIsProcessTrusted())
+    }
+
+    /// The Dock's badge labels ("3", "•") keyed by the app's bundle ID. The Dock exposes
+    /// each icon's badge as AXStatusLabel; only apps that have one are included.
+    @objc func dockBadges(with reply: @escaping ([String: String]) -> Void) {
+        guard AXIsProcessTrusted(),
+              let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+        else { reply([:]); return }
+        func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+            var result: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, attribute as CFString, &result) == .success ? result : nil
+        }
+        func children(_ element: AXUIElement) -> [AXUIElement] {
+            value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        }
+        var badges: [String: String] = [:]
+        for list in children(AXUIElementCreateApplication(dock.processIdentifier))
+            where (value(list, kAXRoleAttribute) as? String) == kAXListRole {
+            for item in children(list) {
+                guard let label = value(item, "AXStatusLabel") as? String, !label.isEmpty,
+                      let url = value(item, kAXURLAttribute) as? URL,
+                      let bundleID = Bundle(url: url)?.bundleIdentifier else { continue }
+                badges[bundleID] = label
+            }
+        }
+        reply(badges)
     }
 
     @objc func requestAccessibilityAuthorization() {
