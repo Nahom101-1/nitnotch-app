@@ -51,8 +51,11 @@ enum AgentSetup {
 
     static var hookPath: String? { Bundle.main.path(forResource: marker, ofType: nil) }
 
+    /// Runs the hook if it's still there; a moved or deleted NitNotch must not make
+    /// Claude Code report an error on every event.
     static func command(_ path: String, _ source: String) -> String {
-        "/bin/sh '\(path.replacingOccurrences(of: "'", with: "'\\''"))' \(source)"
+        let quoted = "'\(path.replacingOccurrences(of: "'", with: "'\\''"))'"
+        return "[ -r \(quoted) ] && /bin/sh \(quoted) \(source) || true"
     }
 
     // MARK: Claude Code (~/.claude/settings.json)
@@ -106,9 +109,37 @@ enum AgentSetup {
         // Top-level keys must come before any [table]
         let line = "notify = [\"/bin/sh\", \"\(escaped)\", \"codex\"] # NitNotch"
         var lines = cleaned.components(separatedBy: "\n")
-        let firstTable = lines.firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("[") } ?? lines.count
-        lines.insert(line, at: firstTable)
+        lines.insert(line, at: firstTableHeader(in: lines) ?? lines.count)
         return lines.joined(separator: "\n")
+    }
+
+    /// The first `[table]` or `[[array]]` header, skipping lines inside multi-line strings and
+    /// multi-line arrays that merely start with "[".
+    static func firstTableHeader(in lines: [String]) -> Int? {
+        let header = try? NSRegularExpression(pattern: #"^\s*\[\[?\s*[A-Za-z0-9_.\-"' ]+\s*\]\]?\s*(#.*)?$"#)
+        let tripleQuotes = ["\"\"\"", "'''"]
+        var openString: String?
+        var depth = 0
+        for (index, line) in lines.enumerated() {
+            if let delimiter = openString {
+                // An odd count of the delimiter on the line closes the string
+                if line.components(separatedBy: delimiter).count % 2 == 0 { openString = nil }
+                continue
+            }
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if depth == 0, header?.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil {
+                return index
+            }
+            if let delimiter = tripleQuotes.first(where: { trimmed.components(separatedBy: $0).count % 2 == 0 }) {
+                openString = delimiter
+                continue
+            }
+            // Arrays opened by `key = [` that close on a later line
+            let counted = depth > 0 ? Substring(trimmed)
+                : trimmed.firstIndex(of: "=").map { trimmed[trimmed.index(after: $0)...] } ?? ""
+            depth = max(0, depth + counted.filter { $0 == "[" }.count - counted.filter { $0 == "]" }.count)
+        }
+        return nil
     }
 
     static func removingCodexNotify(from toml: String) -> String {
@@ -132,10 +163,10 @@ enum AgentSetup {
         nitnotch_preexec() { NITNOTCH_CMD="$1"; NITNOTCH_START=$EPOCHSECONDS }
         nitnotch_precmd() {
           local exit_status=$?
-          [[ -n $NITNOTCH_START ]] || return 0
+          [[ -n ${NITNOTCH_START:-} ]] || return 0
           local elapsed=$(( EPOCHSECONDS - NITNOTCH_START ))
           unset NITNOTCH_START
-          (( elapsed >= 5 )) && /bin/sh \(quoted) terminal $exit_status $elapsed "$NITNOTCH_CMD" &!
+          (( elapsed >= 5 )) && [[ -r \(quoted) ]] && { /bin/sh \(quoted) terminal $exit_status $elapsed "$NITNOTCH_CMD" 2>/dev/null &! }
           return 0
         }
         autoload -Uz add-zsh-hook
@@ -178,7 +209,17 @@ enum AgentSetup {
         guard let file = await pick(integration) else { return .cancelled }
         let accessing = file.startAccessingSecurityScopedResource()
         defer { if accessing { file.stopAccessingSecurityScopedResource() } }
-        let existing = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        // A file that exists but can't be read must never be treated as empty: writing back
+        // would replace the user's whole config with NitNotch's lines
+        let existing: String
+        if FileManager.default.fileExists(atPath: file.path) {
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else {
+                return .failed("Couldn't read \(file.lastPathComponent) as text, so NitNotch left it alone.")
+            }
+            existing = text
+        } else {
+            existing = ""
+        }
         let updated: String
         switch integration {
         case .claude:
@@ -202,7 +243,9 @@ enum AgentSetup {
         }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try updated.write(to: file, atomically: true, encoding: .utf8)
+            // In place: the sandbox grants access to the picked file, not to its folder, so a
+            // write-to-temp-then-rename could fail
+            try updated.write(to: file, atomically: false, encoding: .utf8)
         } catch {
             return .failed("Couldn't save \(file.lastPathComponent): \(error.localizedDescription)")
         }

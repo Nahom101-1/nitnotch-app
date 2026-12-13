@@ -101,9 +101,13 @@ final class PingCenter: ObservableObject {
               activate: String? = nil, link: URL? = nil, duration: TimeInterval? = nil, tag: String? = nil,
               badge: String? = nil) {
         let now = Date()
-        receivedDates = receivedDates.filter { now.timeIntervalSince($0) < rateLimit.window }
-        guard receivedDates.count < rateLimit.count else { return }
-        receivedDates.append(now)
+        // A newer word on something already showing or waiting isn't more traffic: no limit
+        let replaces = tag.map { tag in current?.tag == tag || queue.contains { $0.tag == tag } } ?? false
+        if !replaces {
+            receivedDates = receivedDates.filter { now.timeIntervalSince($0) < rateLimit.window }
+            guard receivedDates.count < rateLimit.count else { return }
+            receivedDates.append(now)
+        }
 
         let inCall = Defaults[.quietDuringCalls] && CallDetector.isMicrophoneInUse
         let ping = Ping(
@@ -118,27 +122,33 @@ final class PingCenter: ObservableObject {
             tag: tag,
             badge: badge
         )
-        if let tag {
-            // A newer word on the same thing replaces the older one
-            queue.removeAll { $0.tag == tag }
-            if current?.tag == tag { showNow(ping); return }
-        }
         recent.insert(ping, at: 0)
         recent = Array(recent.prefix(20))
+        if let tag {
+            queue.removeAll { $0.tag == tag }
+            if current?.tag == tag {
+                show(ping)
+                return
+            }
+        }
         queue.append(ping)
-        showNextIfIdle()
+        if current == nil {
+            showNextIfIdle()
+        } else {
+            yieldIfLong()
+        }
     }
 
     /// Clears a tagged ping (shown or queued) that no longer applies.
     func dismiss(tag: String) {
         queue.removeAll { $0.tag == tag }
-        guard current?.tag == tag else { return }
-        displayTask?.cancel()
-        withAnimation(NitTheme.openSpring) { current = nil }
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
-            self?.showNextIfIdle()
-        }
+        if current?.tag == tag { hideCurrent() }
+    }
+
+    /// Clears pings that point at an app the user just went to: they're already there.
+    func dismiss(activating bundleID: String) {
+        queue.removeAll { $0.activate == bundleID }
+        if current?.activate == bundleID { hideCurrent() }
     }
 
     /// The click on an actionable ping: bring its app forward or open its link.
@@ -148,30 +158,80 @@ final class PingCenter: ObservableObject {
             app.activate()
         } else if let link = ping.link {
             NSWorkspace.shared.open(link)
+            if ping.tag?.hasPrefix("event-") == true { Metrics.shared.count(.meetingsJoined) }
         }
-        dismiss(tag: ping.tag ?? "")
-        if ping.tag == nil { withAnimation(NitTheme.openSpring) { current = nil } }
+        if let tag = ping.tag { queue.removeAll { $0.tag == tag } }
+        hideCurrent()
         return true
     }
 
-    private func showNow(_ ping: Ping) {
+    // MARK: - Showing
+
+    /// When the shown ping ends.
+    private var currentEnds: Date?
+    /// How long a long ping (a meeting heads-up, an agent waiting) keeps the notch once
+    /// something else is waiting; it comes back afterwards for the rest of its time.
+    private let yieldAfter: TimeInterval = 4
+
+    private var activationObserver: NSObjectProtocol?
+
+    private func show(_ ping: Ping) {
         displayTask?.cancel()
-        current = nil
-        queue.insert(ping, at: 0)
-        showNextIfIdle()
+        withAnimation(NitTheme.openSpring) { current = ping }
+        currentEnds = Date().addingTimeInterval(ping.duration)
+        observeActivations()
+        schedule(after: ping.duration)
+        if !queue.isEmpty { yieldIfLong() }
+    }
+
+    private func schedule(after seconds: TimeInterval, requeueRest: Bool = false) {
+        displayTask?.cancel()
+        displayTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            self.endCurrent(requeueRest: requeueRest)
+        }
+    }
+
+    /// Something is waiting behind a long ping: let it go first, then bring the long one back.
+    private func yieldIfLong() {
+        guard let ends = currentEnds, ends.timeIntervalSinceNow > yieldAfter + 4 else { return }
+        schedule(after: yieldAfter, requeueRest: true)
+    }
+
+    private func endCurrent(requeueRest: Bool) {
+        if requeueRest, var rest = current, let ends = currentEnds, ends.timeIntervalSinceNow > 4 {
+            rest.duration = ends.timeIntervalSinceNow
+            queue.append(rest)
+        }
+        hideCurrent()
+    }
+
+    private func hideCurrent() {
+        displayTask?.cancel()
+        withAnimation(NitTheme.openSpring) { current = nil }
+        currentEnds = nil
+        displayTask = Task { [weak self] in
+            // Brief gap so consecutive pings read as separate events
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            self?.showNextIfIdle()
+        }
     }
 
     private func showNextIfIdle() {
         guard current == nil, !queue.isEmpty else { return }
-        let ping = queue.removeFirst()
-        withAnimation(NitTheme.openSpring) { current = ping }
-        displayTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(ping.duration))
-            guard !Task.isCancelled, let self else { return }
-            withAnimation(NitTheme.openSpring) { self.current = nil }
-            // Brief gap so consecutive pings read as separate events
-            try? await Task.sleep(for: .milliseconds(250))
-            self.showNextIfIdle()
+        show(queue.removeFirst())
+    }
+
+    private func observeActivations() {
+        guard activationObserver == nil else { return }
+        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard let id = app?.bundleIdentifier else { return }
+            MainActor.assumeIsolated { self?.dismiss(activating: id) }
         }
     }
 }

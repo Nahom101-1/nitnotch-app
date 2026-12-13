@@ -95,4 +95,16 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(twice.components(separatedBy: AgentSetup.zshStart).count, 2, "one block")
         XCTAssertEqual(AgentSetup.removingZshBlock(from: twice), rc)
     }
+
+    func testCodexNotifyNeverLandsInsideAStringOrArray() throws {
+        let toml = "model = \"o4\"\ndeveloper_instructions = \"\"\"\n[IMPORTANT] be careful\n\"\"\"\nextra = [\n  \"[a]\",\n]\n\n[profiles.fast]\nmodel = \"mini\"\n"
+        let lines = try XCTUnwrap(AgentSetup.addingCodexNotify(to: toml, hookPath: "/A/nitnotch-hook")).components(separatedBy: "\n")
+        let notify = try XCTUnwrap(lines.firstIndex { $0.hasPrefix("notify") })
+        XCTAssertEqual(lines[notify + 1], "[profiles.fast]")
+    }
+
+    func testHookCommandsSurviveAMovedApp() {
+        XCTAssertEqual(AgentSetup.command("/A b/nitnotch-hook", "claude"), "[ -r '/A b/nitnotch-hook' ] && /bin/sh '/A b/nitnotch-hook' claude || true")
+        XCTAssertTrue(AgentSetup.zshBlock(hookPath: "/A/nitnotch-hook").contains("[[ -r '/A/nitnotch-hook' ]]"))
+    }
 }
