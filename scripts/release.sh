@@ -13,8 +13,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$ROOT/dist"
 cd "$ROOT"
 
-[ -f release.env ] || { echo "release.env missing: copy release.env.example and fill it in." >&2; exit 1; }
-set -a; source release.env; set +a
+# Settings come from release.env locally, or from the environment in CI
+if [ -f release.env ]; then
+  set -a; source release.env; set +a
+elif [ -z "${CI:-}" ]; then
+  echo "release.env missing: copy release.env.example and fill it in." >&2; exit 1
+fi
 
 : "${NITNOTCH_GITHUB_REPO:=Nahom101-1/nitnotch}"
 # Minutes since 2025, UTC: always increases, whatever the git history
@@ -89,11 +93,22 @@ notarize "$DMG"
 # A fixed name too, so the website can always link to the newest one
 cp "$DMG" "$DIST/NitNotch.dmg"
 
-URL="https://github.com/$NITNOTCH_GITHUB_REPO/releases/download/v$VERSION/$(basename "$DMG")"
+# Where the DMG is downloaded from: the website's downloads folder (works while the repo
+# is private), or GitHub Releases when no site is set
+if [ -n "${NITNOTCH_DOWNLOAD_BASE:-}" ]; then
+  URL="${NITNOTCH_DOWNLOAD_BASE%/}/$(basename "$DMG")"
+else
+  URL="https://github.com/$NITNOTCH_GITHUB_REPO/releases/download/v$VERSION/$(basename "$DMG")"
+fi
 SIGN_UPDATE="$DERIVED/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
 if [ -n "${NITNOTCH_SPARKLE_PUBLIC_KEY:-}" ] && [ -x "$SIGN_UPDATE" ]; then
   echo "→ Adding $VERSION to site/appcast.xml"
-  SIGNATURE="$("$SIGN_UPDATE" "$DMG")"   # sparkle:edSignature="…" length="…"
+  # CI passes the private key as a file; locally sign_update finds it in the Keychain
+  if [ -n "${SPARKLE_KEY_FILE:-}" ]; then
+    SIGNATURE="$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_FILE" "$DMG")"
+  else
+    SIGNATURE="$("$SIGN_UPDATE" "$DMG")"   # sparkle:edSignature="…" length="…"
+  fi
   python3 - "$VERSION" "$BUILD" "$URL" "$SIGNATURE" "$NOTES" <<'PY'
 import sys, html, email.utils
 version, build, url, signature, notes = sys.argv[1:6]
@@ -116,6 +131,16 @@ PY
 else
   echo "→ Skipping the appcast: no NITNOTCH_SPARKLE_PUBLIC_KEY (updates off for this build)"
 fi
+
+# The complete source of this build, which GPL buyers are entitled to
+echo "→ Packing the source"
+git archive --format=zip --prefix="NitNotch-$VERSION/" -o "$DIST/NitNotch-$VERSION-source.zip" HEAD
+
+# Everything the website serves for this release
+mkdir -p site/downloads
+cp "$DMG" "$DIST/NitNotch.dmg" "$DIST/NitNotch-$VERSION-source.zip" site/downloads/
+cp "$DIST/NitNotch-$VERSION-source.zip" site/downloads/NitNotch-source.zip
+sed -i '' -E "s/version: \"[0-9.]+\"/version: \"$VERSION\"/" site/app.js
 
 echo
 echo "Built $DMG"

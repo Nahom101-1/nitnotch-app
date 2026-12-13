@@ -1,11 +1,12 @@
 // Links that change per release live here, in one place.
 const CONFIG = {
-  // A stable name on the latest GitHub release (scripts/release.sh uploads it)
-  download: "https://github.com/Nahom101-1/nitnotch/releases/latest/download/NitNotch.dmg",
+  // Served next to this page by the release workflow (Cloudflare Pages)
+  download: "downloads/NitNotch.dmg",
   // Polar checkout link; empty hides the Buy button
   buy: "",
-  source: "https://github.com/Nahom101-1/nitnotch",
-  version: "1.0",
+  // The complete source of the current release (GPL)
+  source: "downloads/NitNotch-source.zip",
+  version: "1.0.0",
 };
 
 for (const link of document.querySelectorAll("[data-link]")) {

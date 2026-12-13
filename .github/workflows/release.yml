@@ -1,0 +1,105 @@
+# Builds and publishes a release when a version tag is pushed (scripts/version tag).
+#
+# Repository variables (Settings → Secrets and variables → Actions → Variables):
+#   NITNOTCH_POLAR_ORG_ID, NITNOTCH_CHECKOUT_URL, NITNOTCH_PORTAL_URL, NITNOTCH_TELEMETRY_APP_ID,
+#   NITNOTCH_FEEDBACK_URL, NITNOTCH_SPARKLE_PUBLIC_KEY, NITNOTCH_SITE_URL (e.g. https://nitnotch.pages.dev),
+#   CLOUDFLARE_PAGES_PROJECT (e.g. nitnotch), and with a Developer ID: NITNOTCH_SIGN_IDENTITY, NITNOTCH_TEAM_ID
+# Secrets:
+#   SPARKLE_PRIVATE_KEY (from Sparkle's generate_keys -x), CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+#   and with a Developer ID: DEVELOPER_ID_P12 (base64), DEVELOPER_ID_P12_PASSWORD,
+#   NOTARY_APPLE_ID, NOTARY_PASSWORD (an app-specific password)
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      NITNOTCH_POLAR_ORG_ID: ${{ vars.NITNOTCH_POLAR_ORG_ID }}
+      NITNOTCH_CHECKOUT_URL: ${{ vars.NITNOTCH_CHECKOUT_URL }}
+      NITNOTCH_PORTAL_URL: ${{ vars.NITNOTCH_PORTAL_URL }}
+      NITNOTCH_TELEMETRY_APP_ID: ${{ vars.NITNOTCH_TELEMETRY_APP_ID }}
+      NITNOTCH_FEEDBACK_URL: ${{ vars.NITNOTCH_FEEDBACK_URL }}
+      NITNOTCH_SPARKLE_PUBLIC_KEY: ${{ vars.NITNOTCH_SPARKLE_PUBLIC_KEY }}
+      NITNOTCH_APPCAST_URL: ${{ vars.NITNOTCH_SITE_URL && format('{0}/appcast.xml', vars.NITNOTCH_SITE_URL) || '' }}
+      NITNOTCH_DOWNLOAD_BASE: ${{ vars.NITNOTCH_SITE_URL && format('{0}/downloads', vars.NITNOTCH_SITE_URL) || '' }}
+      NITNOTCH_SIGN_IDENTITY: ${{ vars.NITNOTCH_SIGN_IDENTITY }}
+      NITNOTCH_TEAM_ID: ${{ vars.NITNOTCH_TEAM_ID }}
+      NITNOTCH_GITHUB_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check the tag matches the project version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          [ "$(scripts/version)" = "$VERSION" ] || { echo "Tag $GITHUB_REF_NAME but the project says $(scripts/version)"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          git checkout "$GITHUB_REF_NAME"
+
+      - name: Install the DMG builder
+        run: python3 -m pip install --break-system-packages --require-hashes -r Configuration/dmg/requirements.txt
+
+      - name: Import the Developer ID certificate
+        if: ${{ env.NITNOTCH_SIGN_IDENTITY != '' }}
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          security create-keychain -p ci "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p ci "$KEYCHAIN"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/id.p12"
+          security import "$RUNNER_TEMP/id.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          xcrun notarytool store-credentials nitnotch --apple-id "$NOTARY_APPLE_ID" --team-id "$NITNOTCH_TEAM_ID" --password "$NOTARY_PASSWORD" --keychain "$KEYCHAIN"
+          echo "NITNOTCH_NOTARY_PROFILE=nitnotch" >> "$GITHUB_ENV"
+
+      - name: Build the release
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          if [ -n "$SPARKLE_PRIVATE_KEY" ]; then
+            printf '%s' "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
+            export SPARKLE_KEY_FILE="$RUNNER_TEMP/sparkle.key"
+          fi
+          NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
+          scripts/release.sh "$VERSION" "$NOTES"
+          rm -f "$RUNNER_TEMP/sparkle.key"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/NitNotch-$VERSION.dmg dist/NitNotch.dmg dist/NitNotch-$VERSION-source.zip \
+            --title "NitNotch $VERSION" --notes "$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
+
+      - name: Publish the website and downloads
+        if: ${{ vars.CLOUDFLARE_PAGES_PROJECT != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main --commit-dirty=true
+
+      - name: Keep the update feed in the repo
+        run: |
+          cp site/appcast.xml "$RUNNER_TEMP/appcast.xml"
+          git checkout -f main
+          cp "$RUNNER_TEMP/appcast.xml" site/appcast.xml
+          git config user.name "NitNotch release"
+          git config user.email "release@users.noreply.github.com"
+          git add site/appcast.xml
+          git diff --cached --quiet || { git commit -m "Release $VERSION"; git push origin main; }

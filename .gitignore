@@ -57,3 +57,6 @@ build/
 # Release settings (IDs and keys stay out of the repo)
 release.env
 dist/
+
+# The website and its downloads (DMG, update feed, source) are published by CI
+site/downloads/

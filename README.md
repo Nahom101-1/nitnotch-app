@@ -41,6 +41,11 @@ xcodebuild -project NitNotch.xcodeproj -scheme NitNotch CODE_SIGNING_ALLOWED=NO 
 xcodebuild test -project NitNotch.xcodeproj -scheme NitNotch -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 ```
 
+### Releasing
+
+`scripts/version bump patch && scripts/version tag "notes" && git push app HEAD:main --follow-tags`
+publishes a release through GitHub Actions. One-time setup: [docs/RELEASING.md](docs/RELEASING.md).
+
 ### Usage data
 
 Anonymous usage data (TelemetryDeck) is off unless the user turns it on in onboarding or

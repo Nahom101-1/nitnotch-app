@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# NitNotch's version, kept in one place (MARKETING_VERSION in the Xcode project).
+#
+#   scripts/version                  print the current version
+#   scripts/version bump patch       1.2.3 → 1.2.4   (also: minor, major)
+#   scripts/version set 2.0.0        set it outright
+#   scripts/version tag ["notes"]    commit the version and tag it vX.Y.Z; pushing the tag
+#                                    makes GitHub Actions build and publish the release
+#
+# The build number is set at release time (minutes since 2025), so it always increases.
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+PROJECT=NitNotch.xcodeproj/project.pbxproj
+
+current() {
+  grep -m1 -E 'MARKETING_VERSION = [0-9]+\.[0-9]+\.[0-9]+;' "$PROJECT" | sed -E 's/.*= ([0-9.]+);/\1/'
+}
+
+write() {
+  local version="$1"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $version (expected X.Y.Z)" >&2; exit 1; }
+  # The app and its helper carry the version; the test target keeps its own
+  sed -i '' -E "s/MARKETING_VERSION = [0-9]+\.[0-9]+\.[0-9]+;/MARKETING_VERSION = $version;/" "$PROJECT"
+  sed -i '' -E "s/version: \"[0-9.]+\"/version: \"$version\"/" site/app.js
+  echo "$version"
+}
+
+case "${1:-}" in
+  "")
+    current
+    ;;
+  bump)
+    IFS=. read -r major minor patch <<<"$(current)"
+    case "${2:-patch}" in
+      major) write "$((major + 1)).0.0" ;;
+      minor) write "$major.$((minor + 1)).0" ;;
+      patch) write "$major.$minor.$((patch + 1))" ;;
+      *) echo "bump what? patch, minor or major" >&2; exit 1 ;;
+    esac
+    ;;
+  set)
+    write "${2:?set needs a version, e.g. 1.2.0}"
+    ;;
+  tag)
+    version="$(current)"
+    notes="${2:-NitNotch $version}"
+    if git rev-parse "v$version" >/dev/null 2>&1; then
+      echo "v$version already exists. Bump the version first." >&2; exit 1
+    fi
+    git add "$PROJECT" site/app.js
+    git diff --cached --quiet || git commit -m "Version $version"
+    git tag -a "v$version" -m "$notes"
+    echo "Tagged v$version. Publish it with: git push app HEAD:main --follow-tags"
+    ;;
+  *)
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac
