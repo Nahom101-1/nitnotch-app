@@ -3,224 +3,341 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NitNotch — a music player for the MacBook notch</title>
-  <meta name="description" content="NitNotch is a music player that lives in the MacBook notch: now playing, lyrics, a clipboard tray and meeting reminders. Free during the beta.">
-  <meta property="og:title" content="NitNotch — a music player for the MacBook notch">
-  <meta property="og:description" content="Now playing, lyrics and more, in the MacBook notch. Free during the beta.">
+  <title>NitNotch | Music in your Mac notch</title>
+  <meta name="description" content="See what’s playing, skip tracks and follow synced lyrics from your MacBook notch. Download NitNotch free during beta.">
+  <meta name="theme-color" content="#f2eee6">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://nitnotch.nahom.no/">
+  <meta property="og:title" content="NitNotch | Music in your MacBook notch">
+  <meta property="og:description" content="Now playing and synced lyrics from the top of your screen. Free during beta.">
   <meta property="og:image" content="https://nitnotch.nahom.no/img/og.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="NitNotch's player open in the MacBook notch">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#fbfbfd">
+  <meta property="og:image:alt" content="The NitNotch music player open in the MacBook notch">
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/icon.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="notch-shape.css">
+  <link rel="stylesheet" href="notch-motion.css">
+  <link rel="stylesheet" href="notch-glass.css">
+  <link rel="stylesheet" href="listening-room.css">
+  <script src="app.js" defer></script>
 </head>
-<body>
-  <header class="nav">
-    <div class="nav-inner">
-      <a class="brand" href="#"><img src="img/icon.png" alt="" width="20" height="20">NitNotch</a>
-      <nav>
-        <a href="#music">Music</a>
-        <a href="#more">Features</a>
-        <a href="#price">Price</a>
-        <a href="#install">Install</a>
-        <a class="nav-cta" data-link="download" href="#install">Download</a>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header wrap">
+      <a class="brand" href="#top" aria-label="NitNotch, back to top"><img src="img/icon.png" width="28" height="28" alt="">NitNotch</a>
+      <nav aria-label="Main navigation">
+        <a class="nav-section" href="#music">Music</a>
+        <a href="#extras">Tools</a>
+        <a class="nav-section" href="#displays">Displays</a>
+        <a class="nav-install" href="#install">Download</a>
       </nav>
     </div>
+    <div class="edge-player" data-theme="velvet" aria-label="Now playing" role="group" hidden>
+      <button class="edge-toggle" type="button" aria-label="Expand now playing" aria-controls="edge-controls" aria-expanded="false">
+        <span class="edge-cover" aria-hidden="true"></span>
+        <span class="edge-name"></span>
+        <span class="edge-meter" aria-hidden="true"></span>
+      </button>
+      <div class="edge-controls" id="edge-controls" hidden>
+        <p class="edge-lyric"></p>
+        <div class="edge-actions">
+          <button type="button" class="skip-track previous" aria-label="Previous excerpt"><span aria-hidden="true"></span></button>
+          <button type="button" class="transport edge-transport" aria-label="Play current excerpt"><span aria-hidden="true"></span></button>
+          <button type="button" class="skip-track next" aria-label="Next excerpt"><span aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </div>
   </header>
-
-  <main>
-    <!-- Hero -->
-    <section class="hero">
-      <h1>NitNotch</h1>
-      <p class="lede">A music player that lives in your MacBook's notch. Hover over it to see what's playing, skip a track or read the lyrics.</p>
-      <div class="actions">
-        <a class="btn primary" data-link="download" href="#install">Download the beta</a>
-        <a class="link" href="#price">Pricing ›</a>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-display" id="hero-display" data-theme="velvet">
+        <div class="laptop">
+          <div class="bezel">
+            <div class="screen">
+              <div class="wallpaper" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div class="demo" data-open="true" data-playing="false" data-intro>
+                <noscript><img class="demo-poster" src="img/real/open-player.png" alt="NitNotch open at the camera notch" width="1160" height="428"></noscript>
+                <div class="demo-player enhanced" id="player" role="group" aria-label="NitNotch demo player">
+                  <div class="notch-toolbar">
+                    <div>
+                      <button class="music-tab" type="button" aria-label="Show playback controls" title="Now Playing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="16" cy="16" rx="3" ry="2"/></svg></button>
+                      <a href="#utility-tray" aria-label="See the Tray demo" title="Tray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l3-6h10l3 6v5H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></svg></a>
+                      <a href="#utility-meeting" aria-label="See the meeting demo" title="Meetings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="6" width="14" height="13" rx="2"/><path d="M8 4v4m8-4v4M5 10h14"/></svg></a>
+                    </div>
+                    <div>
+                      <a href="#utility-timer" aria-label="See the focus timer demo" title="Focus timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 10v4m-2-11h4"/></svg></a>
+                      <a href="#utility-selfies" aria-label="See the lyric selfie demo" title="Lyric Selfies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1-2h6l1 2h4v11H4z"/><circle cx="12" cy="13.5" r="3"/></svg></a>
+                      <a href="#help" aria-label="Open NitNotch help" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.6 2.6 2 .9 2.4-1.2 2 3.5-2 1.6v2.2l2 1.7-2 3.5-2.4-1.2-2 .9-.6 2.5h-4l-.6-2.5-2-.9L5 18.8l-2-3.5 2-1.7v-2.2l-2-1.6 2-3.5 2.4 1.2 2-.9z"/><circle cx="12" cy="11.5" r="2.5"/></svg></a>
+                    </div>
+                  </div>
+                  <div class="player-head">
+                    <div class="player-art" aria-hidden="true"><i class="player-record"></i><i class="player-cover"></i></div>
+                    <div class="player-track">
+                      <span class="player-title" id="player-title">Departures</span>
+                      <span class="demo-label" id="player-artist">Portrayal</span>
+                    </div>
+                  </div>
+                  <div class="player-reading" aria-hidden="true">
+                    <span class="lyric-previous"></span><span class="lyric-current"></span><span class="lyric-next"></span>
+                  </div>
+                  <div class="player-seek">
+                    <time id="elapsed" datetime="PT0S" aria-hidden="true">0:00</time>
+                    <div class="scrubber">
+                      <canvas id="waveform" width="220" height="16" aria-hidden="true"></canvas>
+                      <input id="seek" type="range" min="0" max="19.2" value="0" step="0.1" aria-label="Playback position" aria-valuetext="0:00">
+                    </div>
+                    <time id="duration" datetime="PT19S" aria-hidden="true">0:19</time>
+                  </div>
+                  <div class="player-controls">
+                    <button class="skip-track previous" type="button" aria-label="Previous track"><span aria-hidden="true"></span></button>
+                    <button class="transport" type="button" aria-label="Play demo audio"><span aria-hidden="true"></span></button>
+                    <button class="skip-track next" type="button" aria-label="Next track"><span aria-hidden="true"></span></button>
+                  </div>
+                  <div class="notch-footer">
+                    <span class="footer-lyric" aria-hidden="true"></span>
+                    <a class="track-link" href="https://freemusicarchive.org/music/Portrayal/to-the-black-sea/departures/" aria-label="Open track source" title="Open track source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4m-5 7-2 2a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 4a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-2 2"/></svg></a>
+                    <button class="lyrics-toggle" type="button" aria-label="Lyrics" title="Lyrics">
+                      <span class="show-words"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11h-8l-4 3v-3H4zM8 9h2m4 0h2m-8 3h8"/></svg></span><span class="show-player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="16" cy="16" rx="3" ry="2"/></svg></span>
+                    </button>
+                  </div>
+                  <p class="player-status" role="status" hidden></p>
+                </div>
+                <button class="camera enhanced" type="button" aria-label="Close notch player" aria-expanded="true" aria-controls="player">
+                  <span class="camera-glass" aria-hidden="true"></span>
+                  <span class="compact-cover" aria-hidden="true"></span>
+                  <span class="compact-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <span class="compact-peek" aria-hidden="true">
+                    <span class="peek-track"><strong>Departures</strong> <span>Portrayal</span></span>
+                    <span class="peek-progress"><i></i></span>
+                  </span>
+                </button>
+              </div>
+              <p class="screen-lyric">I was right this time</p>
+              <audio id="demo-audio" preload="none" src="audio/departures.mp3"></audio>
+            </div>
+          </div>
+          <div class="laptop-lip" aria-hidden="true"></div>
+        </div>
       </div>
-      <p class="fine">Free during the beta. macOS 14 or later.</p>
-
-      <!-- NitNotch's real views, rendered from the app (NitNotchTests/WebsiteRenders.swift) -->
-      <div class="screen" aria-label="NitNotch opening from the notch into a music player">
-        <div class="wallpaper"></div>
-        <div class="menubar"><span class="apple"></span><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span class="clock">9:41</span></div>
-        <img class="shot" data-shot="music" src="img/real/closed-music.png" alt="" style="--w: 31.9%">
-        <img class="shot open" data-shot="open" src="img/real/open-player.png" alt="The open notch playing Velvet Hours by The Lanterns" style="--w: 69.1%">
-        <img class="shot" data-shot="meeting" src="img/real/closed-meeting.png" alt="" style="--w: 41%">
-        <img class="shot" data-shot="agent" src="img/real/closed-agent.png" alt="" style="--w: 41%">
-        <img class="shot" data-shot="timer" src="img/real/closed-timer.png" alt="" style="--w: 34.2%">
-        <div class="cursor"></div>
-      </div>
-    </section>
-
-    <!-- Music -->
-    <section id="music" class="band">
-      <p class="kicker">Music</p>
-      <h2>Now playing, in the notch</h2>
-      <p class="sub">Hover over the notch to open the player, move away to close it. Works with Spotify and Apple Music, and with most audio in your browser, YouTube Music included.</p>
-      <img class="product" src="img/real/open-player.png" alt="NitNotch's player: album cover, song title, progress and controls" loading="lazy">
-    </section>
-
-    <section class="band">
-      <h2>Colours from the album art</h2>
-      <p class="sub">The player takes its colours from the cover of the song that's playing.</p>
-      <div class="stack" aria-hidden="true">
-        <img src="img/real/open-player-blue.png" alt="" loading="lazy">
-        <img src="img/real/open-player-green.png" alt="" loading="lazy">
-        <img class="on" src="img/real/open-player.png" alt="" loading="lazy">
-      </div>
-    </section>
-
-    <section class="band split">
-      <div>
-        <h2>Lyrics</h2>
-        <p class="sub">Synced lyrics show beside the notch while a song plays, line by line. You can turn them off.</p>
-      </div>
-      <div class="lyrics" aria-hidden="true">
-        <p>We drove all night with the windows down</p>
-        <p class="now">So the city could hear us sing</p>
-        <p>And the radio sang it back</p>
-      </div>
-    </section>
-
-    <section class="band split selfie">
-      <div class="selfie-art">
-        <img src="img/real/selfie-card.png" alt="A lyric selfie: a photo tinted in the album's colours, the lyric &quot;So the city could hear us sing&quot; written on it and the album cover in the corner" loading="lazy">
-      </div>
-      <div>
-        <h2>Lyric selfies</h2>
-        <p class="sub">Open the mirror in the notch while a song plays and the current lyric shows over your picture. Press the shutter: after a 3-2-1 countdown you get a photo with the lyric written on it, tinted in the album's colours, with the cover in the corner. It goes straight to the Tray, ready to send.</p>
-      </div>
-    </section>
-
-    <!-- More features -->
-    <section id="more" class="band">
-      <p class="kicker">Also</p>
-      <h2>Other things it does</h2>
-      <div class="grid">
-        <article class="tile">
-          <div class="tile-art"><img src="img/real/closed-meeting.png" alt="" loading="lazy"></div>
-          <h3>Meeting reminders</h3>
-          <p>A few minutes before a meeting, the notch shows it. One click shows your camera and whether your light is good, then joins the Zoom, Meet or Teams call.</p>
-        </article>
-        <article class="tile">
-          <div class="tile-art"><img src="img/real/closed-timer.png" alt="" loading="lazy"></div>
-          <h3>Focus timer</h3>
-          <p>Start a timer from the notch. The time left shows next to it while it runs.</p>
-        </article>
-        <article class="tile wide">
-          <div class="tile-art"><img src="img/real/tray.png" alt="" loading="lazy"></div>
-          <h3>Clipboard, screenshots and downloads</h3>
-          <p>Recent copies, screenshots and downloads stay in the Tray, so you can copy them again or drag them into another app.</p>
-        </article>
-        <article class="tile">
-          <div class="tile-art"><img src="img/real/closed-agent.png" alt="" loading="lazy"></div>
-          <h3>Claude Code and Codex alerts</h3>
-          <p>Optional. The notch tells you when an agent finishes or needs input, and when a GitHub Actions run ends.</p>
-        </article>
-        <article class="tile">
-          <div class="tile-art glyphs"><span>🔈</span><span>☀︎</span><span>🔋</span></div>
-          <h3>Volume, brightness and battery</h3>
-          <p>Shown in the notch instead of the overlay in the middle of the screen.</p>
-        </article>
+      <div class="hero-copy">
+        <div class="hero-message">
+          <h1 id="hero-title">Music in your notch.</h1>
+          <p class="hero-description">Skip tracks and follow synced lyrics without switching apps.</p>
+        </div>
+        <div class="hero-action">
+          <a class="button" data-download aria-describedby="hero-platform" href="https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg">Download for Mac</a>
+          <p class="hero-platform" id="hero-platform">macOS 14 or later</p>
+        </div>
       </div>
     </section>
 
-    <section class="band">
-      <p class="kicker">macOS 26</p>
-      <h2>Black or glass</h2>
-      <p class="sub">Keep the notch solid black, or make it Liquid Glass: black where it meets the top of the screen, so it blends with the camera, then clearing to see-through at the bottom edge. A slider sets how clear, and the glass can pick up the album's colour.</p>
-    </section>
-
-    <section class="band">
-      <p class="kicker">Every Mac</p>
-      <h2>Fits your Mac</h2>
-      <p class="sub">NitNotch works out what's at the top of your screen. On a MacBook with a notch it grows out of the notch. On a Mac or display without one it adds a notch that looks built in. On the new MacBook Pro with Dynamic Island it floats as a pill around the camera.</p>
-      <img class="product wide" src="img/real/notch-styles.png" alt="NitNotch on a MacBook with a notch, on a Mac without one, and as a pill on a MacBook Pro with Dynamic Island" loading="lazy">
-    </section>
-
-    <!-- Light -->
-    <section class="band light">
-      <p class="kicker">Performance</p>
-      <h2>Lightweight</h2>
-      <p class="sub">NitNotch is a native Swift app. Its animations run on the GPU, so it barely registers in Activity Monitor, even with music playing.</p>
-      <dl class="stats">
-        <div><dt>&lt; 1%</dt><dd>CPU with music playing</dd></div>
-        <div><dt>~40 MB</dt><dd>memory</dd></div>
-        <div><dt>Native</dt><dd>Swift, no Electron</dd></div>
-      </dl>
-    </section>
-
-    <!-- Price -->
-    <section id="price" class="band">
-      <p class="kicker">Price</p>
-      <h2>Free while in beta</h2>
-      <p class="sub">Every feature is free during the beta. After it, NitNotch is $4.99 a year, with 3 days free to try it first.</p>
-      <ul class="ticks">
-        <li>Every feature</li>
-        <li>Up to 3 Macs</li>
-        <li>All updates</li>
-        <li>Cancel in one click</li>
-      </ul>
-      <div class="actions">
-        <a class="btn primary" data-link="download" href="#install">Download the beta</a>
-        <a class="btn" data-link="buy" href="#price">Buy now</a>
+    <section class="music wrap" aria-labelledby="music">
+      <div class="music-intro">
+        <h2 id="music">Colours from the cover.</h2>
+        <p>Works with Spotify, Apple Music and most browser audio.</p>
       </div>
-    </section>
-
-    <!-- Install -->
-    <section id="install" class="band">
-      <p class="kicker">Install</p>
-      <h2>Installing</h2>
-      <ol class="steps">
-        <li><span>1</span><h3>Download</h3><p><b>NitNotch.dmg</b> lands in your Downloads.</p></li>
-        <li><span>2</span><h3>Drag it in</h3><p>Open it and drag NitNotch onto <b>Applications</b>.</p></li>
-        <li><span>3</span><h3>Open it</h3><p>Play a song and move your mouse to the top of the screen.</p></li>
-      </ol>
-      <div class="actions">
-        <a class="btn primary big" data-link="download" href="#install">Download NitNotch</a>
+      <div class="record-selector" id="sleeve" data-theme="velvet">
+        <div class="selector-preview" aria-hidden="true">
+          <div class="selector-notch"><i></i><span><b></b></span></div>
+        </div>
+        <div class="selector-content">
+          <div class="tracks enhanced" role="group" aria-label="Choose a track">
+            <button type="button" data-track="velvet" aria-label="Departures" aria-pressed="true">
+              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/velvet.png" width="44" height="44" alt="" loading="lazy"></span>
+              <span><strong>Departures</strong><small>Portrayal</small></span>
+            </button>
+            <button type="button" data-track="tide" aria-label="Sweet Relief" aria-pressed="false">
+              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/tide.png" width="44" height="44" alt="" loading="lazy"></span>
+              <span><strong>Sweet Relief</strong><small>Pamela Yuen</small></span>
+            </button>
+            <button type="button" data-track="green" aria-label="Lied für Dich" aria-pressed="false">
+              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/green.png" width="44" height="44" alt="" loading="lazy"></span>
+              <span><strong>Lied für Dich</strong><small>Torsten Torsten</small></span>
+            </button>
+          </div>
+          <button class="sleeve-play enhanced" id="play-excerpt" type="button">Play excerpt</button>
+        </div>
       </div>
-      <p class="fine">Version <span data-version>0.9.3</span> · macOS 14 Sonoma or later · Apple silicon and Intel</p>
-      <details class="help" id="gatekeeper">
-        <summary>Your Mac says it "can't check" NitNotch?</summary>
-        <p>macOS asks this the first time you open an app from outside the App Store:</p>
-        <ol>
-          <li>Open <b>System Settings</b> and click <b>Privacy &amp; Security</b>.</li>
-          <li>Scroll to <i>"NitNotch was blocked…"</i> and click <b>Open Anyway</b>.</li>
-          <li>Confirm with your password or Touch ID.</li>
-        </ol>
-        <p>The button only shows for about an hour after you try to open NitNotch. If it's gone, open NitNotch again first.</p>
-        <p>If macOS says NitNotch is <i>"damaged"</i> instead, there's no button. Paste this into Terminal, then open NitNotch again:</p>
-        <pre><code>xattr -dr com.apple.quarantine /Applications/NitNotch.app</code></pre>
+      <details class="music-credits" id="music-credits">
+        <summary>Music credits</summary>
+        <p>Edited excerpts under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+          <a href="https://freemusicarchive.org/music/Portrayal/to-the-black-sea/departures/">Portrayal</a>,
+          <a href="https://freemusicarchive.org/music/pamela-yuen/indie-chillout/sweet-relief/">Pamela Yuen</a>,
+          <a href="https://freemusicarchive.org/music/torsten-torsten/arbeit-oder-liebe/lied-fur-dich/">Torsten Torsten</a>.
+        </p>
       </details>
     </section>
 
-    <!-- FAQ -->
-    <section class="band faq">
-      <h2>FAQ</h2>
-      <details><summary>Does it work if my Mac has no notch?</summary>
-        <p>Yes. On Macs and displays without a notch (MacBook Neo, older MacBooks, iMacs, external monitors), NitNotch adds a notch sized like a MacBook's, so it looks built in. On the MacBook Pro with Dynamic Island it floats as a pill around the camera. You can pick the style for each display in Settings → Look.</p></details>
-      <details><summary>Which music apps does it work with?</summary>
-        <p>Spotify and Apple Music, plus most music and video playing in your browser, YouTube Music included.</p></details>
-      <details><summary>Is it free?</summary>
-        <p>Yes, while it's in beta. After the beta it's $4.99 a year, with 3 free days to try it first. When those run out NitNotch asks you to subscribe. Nothing is charged automatically: you pay only if you choose to, and your settings are kept.</p></details>
-      <details><summary>How do I cancel?</summary>
-        <p>In NitNotch's settings, open <b>Licence</b> and click <b>Manage Subscription</b>.</p></details>
-      <details><summary>Is my data private?</summary>
-        <p>Your music, files and calendar stay on your Mac. If you agree to it, NitNotch sends an anonymous daily count of which features were used, so we know what to improve. You can turn it off any time.</p></details>
-      <details><summary>Something isn't working</summary>
-        <p>Click the NitNotch icon in the menu bar and choose <b>Send Feedback…</b>. We read every message.</p></details>
-    </section>
-  </main>
+    <section class="extras wrap" id="extras" aria-labelledby="extras-title">
+      <h2 id="extras-title">Also in your notch.</h2>
+      <div class="phone-selectors" id="tool-selectors" role="group" aria-label="Choose a tool">
+        <button type="button" aria-pressed="true">Selfies</button>
+        <button type="button" aria-pressed="false">Tray</button>
+        <button type="button" aria-pressed="false">Meetings</button>
+        <button type="button" aria-pressed="false">Focus</button>
+      </div>
+      <div class="extras-flow">
+        <div class="extras-items" id="tool-examples">
+          <article class="utility" id="utility-selfies" data-utility="selfies">
+            <h3>Lyric Selfies</h3>
+            <p>Save the current lyric with a photo.</p>
+            <button type="button" class="save-lyric enhanced" title="Save the current lyric with the sample portrait">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1-2h6l1 2h4v11H4z"/><circle cx="12" cy="13.5" r="3"/></svg>
+              Save lyric
+            </button>
+            <span class="save-result" role="status"></span>
+            <figure class="utility-edge native-clip">
+              <img src="media/recorded-selfie.jpg" width="960" height="366" alt="Lyric selfie with a sample portrait and the lyric So the city could hear us sing" loading="lazy">
+              <video data-src="media/selfie-match.mp4" width="960" height="366" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <figcaption class="clip-cue" hidden>
+                <span class="clip-progress" aria-hidden="true"><i></i></span>
+                <button class="clip-button" type="button"><i class="clip-symbol" aria-hidden="true"></i></button>
 
-  <footer>
-    <p>© 2026 Nahom Berhane Admasu. Payments by Polar.</p>
+              </figcaption>
+            </figure>
+          </article>
+          <article class="utility" id="utility-tray" data-utility="tray">
+            <h3>Clipboard and Tray</h3>
+            <p>Saved clips and files, ready to drag.</p>
+            <div class="tray-card" data-theme="velvet" tabindex="-1" aria-label="Saved lyric card" role="group" hidden>
+              <img src="img/real/demo-portrait.jpg" alt="Sample portrait" width="216" height="216" loading="lazy">
+              <div><blockquote></blockquote><small></small></div>
+            </div>
+            <figure class="utility-edge native-clip">
+              <img src="media/recorded-tray.jpg" width="960" height="366" alt="NitNotch Tray opens to a sample clipboard item, notes and a saved selfie" loading="lazy">
+              <img class="clip-match-still" src="media/tray-match-entry.jpg" width="960" height="366" alt="" loading="lazy">
+              <video data-src="media/tray-match.mp4" width="960" height="366" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <figcaption class="clip-cue" hidden>
+                <span class="clip-progress" aria-hidden="true"><i></i></span>
+                <button class="clip-button" type="button"><i class="clip-symbol" aria-hidden="true"></i></button>
+
+              </figcaption>
+            </figure>
+          </article>
+          <article class="utility" id="utility-meeting" data-utility="meeting">
+            <h3>Meeting reminders</h3>
+            <p>Check your camera and lighting before you join.</p>
+            <figure class="utility-edge native-clip">
+              <img src="media/recorded-meeting.jpg" width="960" height="366" alt="A Design Review reminder expands into the pre-call camera and lighting check" loading="lazy">
+              <video data-src="media/story-meeting.mp4" width="960" height="366" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <figcaption class="clip-cue" hidden>
+                <span class="clip-progress" aria-hidden="true"><i></i></span>
+                <button class="clip-button" type="button"><i class="clip-symbol" aria-hidden="true"></i></button>
+
+              </figcaption>
+            </figure>
+          </article>
+          <article class="utility" id="utility-timer" data-utility="timer">
+            <h3>Focus timer</h3>
+            <p>A countdown that stays in view.</p>
+            <figure class="utility-edge native-clip">
+              <img src="media/recorded-timer.jpg" width="760" height="154" alt="A 15-minute focus countdown runs inside the notch" loading="lazy">
+              <video data-src="media/story-timer.mp4" width="760" height="154" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <figcaption class="clip-cue" hidden>
+                <span class="clip-progress" aria-hidden="true"><i></i></span>
+                <button class="clip-button" type="button"><i class="clip-symbol" aria-hidden="true"></i></button>
+
+              </figcaption>
+            </figure>
+          </article>
+        </div>
+        <div class="extras-stage" role="group" aria-label="Feature clip"></div>
+      </div>
+    </section>
+
+    <section class="compatibility wrap" id="displays" aria-labelledby="supported-title">
+      <div class="display-heading">
+        <h2 id="supported-title">With or without a notch.</h2>
+        <button type="button" class="sleeve-play enhanced" id="display-play">Play demo</button>
+      </div>
+      <div class="phone-selectors" id="display-selectors" role="group" aria-label="Choose a display type">
+        <button type="button" aria-pressed="true">Built-in</button>
+        <button type="button" aria-pressed="false">Virtual</button>
+        <button type="button" aria-pressed="false">Floating</button>
+      </div>
+      <div class="display-examples" id="display-examples" data-theme="velvet">
+        <figure>
+          <figcaption><strong>Built-in notch</strong><span>Extends the camera housing.</span></figcaption>
+          <div class="display-screen display-screen--built-in">
+            <img src="img/real/display-built-in.png" width="840" height="240" alt="Black notch attached to the screen edge, extending below the menu bar" loading="lazy">
+            <div class="display-playing" aria-hidden="true">
+              <span class="display-cover"></span>
+              <span class="display-meter"></span>
+            </div>
+            <button type="button" class="display-preview enhanced" aria-label="Preview built-in notch" aria-pressed="false"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4H16v4.5M16 4l-5 5M8.5 16H4v-4.5M4 16l5-5"/></svg></button>
+          </div>
+        </figure>
+        <figure>
+          <figcaption><strong>Virtual notch</strong><span>Adds a notch to a flat display.</span></figcaption>
+          <div class="display-screen display-screen--flat">
+            <img src="img/real/display-flat.png" width="840" height="240" alt="Virtual notch flush with the bottom of the menu bar" loading="lazy">
+            <div class="display-playing" aria-hidden="true">
+              <span class="display-cover"></span>
+              <span class="display-meter"></span>
+            </div>
+            <button type="button" class="display-preview enhanced" aria-label="Preview virtual notch" aria-pressed="false"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4H16v4.5M16 4l-5 5M8.5 16H4v-4.5M4 16l5-5"/></svg></button>
+          </div>
+        </figure>
+        <figure>
+          <figcaption><strong>Floating pill</strong><span>Sits around the camera cutout.</span></figcaption>
+          <div class="display-screen display-screen--cutout">
+            <img src="img/real/display-cutout.png" width="840" height="240" alt="Rounded black pill separated from the edge by a visible gap" loading="lazy">
+            <div class="display-playing" aria-hidden="true">
+              <span class="display-cover"></span>
+              <span class="display-meter"></span>
+            </div>
+            <button type="button" class="display-preview enhanced" aria-label="Preview floating pill" aria-pressed="false"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4H16v4.5M16 4l-5 5M8.5 16H4v-4.5M4 16l5-5"/></svg></button>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+  </main>
+  <footer class="page-close install" id="install" aria-label="Download and support">
+    <div class="wrap">
+      <div class="install-copy">
+        <div class="footer-brand">
+          <img src="img/icon.png" width="44" height="44" alt="">
+          <span>NitNotch</span>
+        </div>
+        <div class="install-actions">
+          <a class="button" data-download href="https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg">Download for Mac</a>
+          <a class="release-notes" href="https://github.com/Nahom101-1/nitnotch-releases/releases/latest">Release notes <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h8v8M13 3l-9 9"/></svg></a>
+        </div>
+        <p class="requirements">Free during beta · v<span data-version>0.9.4</span> · macOS 14+ on Apple silicon and Intel.</p>
+      </div>
+      <div class="help">
+        <h2>Support</h2>
+        <details id="install-guide">
+          <summary>How to install</summary>
+          <p><strong>NitNotch.dmg</strong> contains the app. Drag it into <strong>Applications</strong>. The notch appears at the top of your screen.</p>
+        </details>
+        <details id="help">
+          <summary>Help and feedback</summary>
+          <p>If macOS blocks first launch, confirm you used NitNotch’s download link and see <a href="https://support.apple.com/en-us/102445">Apple’s guide to safely opening Mac apps</a>.</p>
+          <p>For other questions, choose Send Feedback in the NitNotch menu.</p>
+        </details>
+        <details id="price">
+          <summary>Pricing after beta</summary>
+          <p>After beta, NitNotch is $4.99 a year for up to three Macs, with a 3-day trial. There’s no automatic charge after the trial. To cancel a subscription, open Licence in NitNotch settings and choose Manage Subscription. <a data-buy hidden>Buy now</a></p>
+        </details>
+        <details id="privacy">
+          <summary>Privacy</summary>
+          <p>Your music, files and calendar stay on your Mac. Anonymous feature counts are optional.</p>
+        </details>
+      </div>
+    </div>
   </footer>
-  <script src="app.js"></script>
+  <div class="notch-handoff" hidden>
+    <div class="handoff-art" aria-hidden="true"></div>
+    <div class="handoff-info" aria-hidden="true">
+      <strong></strong>
+      <span class="handoff-wave"><i></i></span>
+    </div>
+    <button type="button" class="handoff-play" tabindex="-1" aria-label="Play demo audio">
+      <span aria-hidden="true"></span>
+    </button>
+  </div>
   <!-- Cloudflare Web Analytics: page views only, no cookies -->
   <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "ab33831f7bf64c1d9d487962e07c1264"}'></script>
 </body>

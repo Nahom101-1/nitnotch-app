@@ -1,0 +1,16 @@
+/* Generated from components/Notch/NotchShape.swift by scripts/export-web-notch-shape.swift. */
+@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+  .demo .demo-player, .demo[data-open="false"] .demo-player, .camera::after {
+    clip-path: shape(
+      from var(--shape-left) 0,
+      curve to calc(var(--shape-left) + var(--shoulder)) var(--shoulder) with calc(var(--shape-left) + 0.72 * var(--shoulder)) 0 / calc(var(--shape-left) + var(--shoulder)) calc(0.28 * var(--shoulder)),
+      line to calc(var(--shape-left) + var(--shoulder)) calc(var(--shape-bottom) - 1.0 * var(--round)),
+      curve to calc(var(--shape-left) + var(--shoulder) + var(--round)) var(--shape-bottom) with calc(var(--shape-left) + var(--shoulder)) calc(var(--shape-bottom) - 0.28 * var(--round)) / calc(var(--shape-left) + var(--shoulder) + 0.28 * var(--round)) var(--shape-bottom),
+      line to calc(var(--shape-right) - 1.0 * var(--shoulder) - 1.0 * var(--round)) var(--shape-bottom),
+      curve to calc(var(--shape-right) - 1.0 * var(--shoulder)) calc(var(--shape-bottom) - 1.0 * var(--round)) with calc(var(--shape-right) - 1.0 * var(--shoulder) - 0.28 * var(--round)) var(--shape-bottom) / calc(var(--shape-right) - 1.0 * var(--shoulder)) calc(var(--shape-bottom) - 0.28 * var(--round)),
+      line to calc(var(--shape-right) - 1.0 * var(--shoulder)) var(--shoulder),
+      curve to var(--shape-right) 0 with calc(var(--shape-right) - 1.0 * var(--shoulder)) calc(0.28 * var(--shoulder)) / calc(var(--shape-right) - 0.72 * var(--shoulder)) 0,
+      close
+    );
+  }
+}
