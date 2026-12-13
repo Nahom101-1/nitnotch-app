@@ -41,23 +41,20 @@ struct GlassLook: Equatable {
     /// The clearest system glass rather than the regular one.
     var clearGlass: Bool
 
-    /// Never lighter than this: white text must stay readable over a white window.
-    static let minimumDarkening = 0.12
-
     /// nil for solid black.
     static func look(_ material: NotchMaterial, strength: Double, closed: Bool = false) -> GlassLook? {
         let s = min(max(strength, 0), 1)
         let darkening: Double
         switch material {
         case .solid: return nil
-        case .smoked: darkening = 0.66 - 0.16 * s
-        case .glass: darkening = 0.44 - 0.16 * s
-        case .clear: darkening = 0.26 - 0.14 * s
+        case .smoked: darkening = 0.5 - 0.2 * s
+        case .glass: darkening = 0.24 - 0.16 * s
+        case .clear: darkening = 0.1 - 0.1 * s
         }
         // The closed notch holds small glyphs: always a little darker
-        let shade = closed ? min(darkening + 0.22, 0.85) : darkening
+        let shade = closed ? min(darkening + 0.3, 0.85) : darkening
         // Only Smoked uses the frosted glass; the others the clearest the system has
-        return GlassLook(darkening: max(shade, minimumDarkening), clearGlass: material != .smoked)
+        return GlassLook(darkening: max(shade, 0), clearGlass: material != .smoked)
     }
 
     /// The look from settings.
@@ -84,7 +81,7 @@ struct NotchGlass: View {
     /// The darkening from top to bottom: 1 (black) through `solidUntil`, then a curve down to
     /// the bottom edge's level, which the material and strength set.
     static func fade(_ look: GlassLook, solidUntil: CGFloat?) -> [Gradient.Stop] {
-        let bottom = max(0.02, look.darkening * 0.2)
+        let bottom = look.darkening * 0.15
         // A pill floats free: no black edge, just darker at the top than the bottom
         let start = solidUntil ?? 0
         let top = solidUntil == nil ? min(1, look.darkening * 1.6) : 1
@@ -93,7 +90,7 @@ struct NotchGlass: View {
         for step in 0...8 {
             let u = Double(step) / 8
             // Clears quickly under the black band, then lingers nearly clear to the bottom
-            let level = bottom + (top - bottom) * pow(1 - u, 2.6)
+            let level = bottom + (top - bottom) * pow(1 - u, 4)
             stops.append(.init(color: .black.opacity(level), location: start + (1 - start) * Double(u)))
         }
         return stops

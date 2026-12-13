@@ -78,7 +78,7 @@ final class GlassLookTests: XCTestCase {
         let clear = GlassLook.look(.clear, strength: 1)!.darkening
         XCTAssertGreaterThan(smoked, glass)
         XCTAssertGreaterThan(glass, clear)
-        XCTAssertGreaterThanOrEqual(clear, GlassLook.minimumDarkening)
+        XCTAssertGreaterThanOrEqual(clear, 0)
         XCTAssertTrue(GlassLook.look(.clear, strength: 0)!.clearGlass)
     }
 

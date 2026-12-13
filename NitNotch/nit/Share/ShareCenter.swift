@@ -64,10 +64,23 @@ final class ShareCenter: ObservableObject {
         var targets: [ShareTarget] = []
         for service in found where seen.insert(service.title).inserted {
             services[service.title] = service
-            targets.append(ShareTarget(id: service.title, imageData: service.image.tiffRepresentation,
+            targets.append(ShareTarget(id: service.title, imageData: Self.iconPNG(service.image),
                                        supportsRawText: service.canPerform(withItems: ["text"])))
         }
         availableProviders = Self.ordered(targets)
+    }
+
+    /// A service's icon at the size settings shows it. Its full TIFF holds every
+    /// representation up to 1024 pt, tens of megabytes per service.
+    private static func iconPNG(_ image: NSImage, side: Int = 64) -> Data? {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])
     }
 
     /// AirDrop first, then the rest as macOS lists them, the share menu last.
