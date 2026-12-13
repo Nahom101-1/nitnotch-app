@@ -1,41 +1,21 @@
 //
-//  sizeMatters.swift
+//  matters.swift
 //  NitNotch
 //
-//  Created by Harsh Vardhan  Goswami  on 05/08/24.
+//  The notch's sizes: the open panel, the window around it, the corner radii, and the
+//  closed notch on each display (see DisplayShape and NotchGeometry).
 //
 
 import Defaults
-import Foundation
 import SwiftUI
 
-let downloadSneakSize: CGSize = .init(width: 65, height: 1)
-let batterySneakSize: CGSize = .init(width: 160, height: 1)
-
-let shadowPadding: CGFloat = 20
-/// Sized to its content: the player (112 pt sleeve), the tab row and the footer, with no slack.
-let openNotchSize: CGSize = .init(width: 580, height: 214)
-let windowSize: CGSize = .init(width: openNotchSize.width, height: openNotchSize.height + shadowPadding)
-let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 14))
-
-enum MusicPlayerImageSizes {
-    static let cornerRadiusInset: (opened: CGFloat, closed: CGFloat) = (opened: 13.0, closed: 4.0)
-    static let size = (opened: CGSize(width: 90, height: 90), closed: CGSize(width: 20, height: 20))
-}
-
-@MainActor func getScreenFrame(_ screenUUID: String? = nil) -> CGRect? {
-    var selectedScreen = NSScreen.main
-
-    if let uuid = screenUUID {
-        selectedScreen = NSScreen.screen(withUUID: uuid)
-    }
-    
-    if let screen = selectedScreen {
-        return screen.frame
-    }
-    
-    return nil
-}
+/// The open notch, sized to its content: the player (112 pt sleeve), the tabs and the footer.
+let openNotchSize = CGSize(width: 580, height: 214)
+/// The window holds the open notch plus room for its shadow.
+let windowSize = CGSize(width: openNotchSize.width, height: openNotchSize.height + 20)
+/// Top corners flare from the screen's edge; bottom corners round the shape.
+let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) =
+    (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 14))
 
 /// The closed notch on a screen: its shape (real notch, matched notch or floating pill),
 /// size and inset, from what the screen has at the top and the user's choices for it.
@@ -66,10 +46,10 @@ enum MusicPlayerImageSizes {
     notchGeometry(screenUUID: screenUUID).size
 }
 
-/// Height of the menu bar row on a display: the taller of the camera housing and the
-/// menu bar itself (about 37 pt against a 32 pt notch on a 14" MacBook Pro). The open
-/// notch stays pure black down to here so it reads as part of the menu bar.
+/// The menu bar row on a display: the taller of the camera housing and the menu bar (about
+/// 37 pt against a 32 pt notch on a 14" MacBook Pro). The open notch stays black down to
+/// here, so it reads as part of the menu bar.
 @MainActor func getMenuBarHeight(screenUUID: String? = nil) -> CGFloat {
-    guard let screen = screenUUID.flatMap({ NSScreen.screen(withUUID: $0) }) ?? NSScreen.main else { return 0 }
+    guard let screen = screenUUID.flatMap(NSScreen.screen(withUUID:)) ?? NSScreen.main else { return 0 }
     return max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY)
 }
