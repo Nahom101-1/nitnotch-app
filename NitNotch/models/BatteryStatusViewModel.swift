@@ -1,144 +1,110 @@
-import Cocoa
+//
+//  BatteryStatusViewModel.swift
+//  NitNotch
+//
+//  The battery, as the notch shows it. macOS calls back whenever a power source changes
+//  (level, charger, charging), and posts a notification when Low Power Mode changes;
+//  nothing polls. Plugging in, unplugging and Low Power Mode briefly show the battery in
+//  the notch; crossing 20 % / 10 % or reaching 100 % raises an alert.
+//
+
+import AppKit
 import Defaults
-import Foundation
 import IOKit.ps
 import SwiftUI
 
-/// A view model that manages and monitors the battery status of the device
-class BatteryStatusViewModel: ObservableObject {
-
-    private var wasCharging: Bool = false
-    private var powerSourceChangedCallback: IOPowerSourceCallbackType?
-    private var runLoopSource: Unmanaged<CFRunLoopSource>?
-
-    @ObservedObject var coordinator = NotchCoordinator.shared
-
-    @Published private(set) var levelBattery: Float = 0.0
-    @Published private(set) var maxCapacity: Float = 0.0
-    @Published private(set) var isPluggedIn: Bool = false
-    @Published private(set) var isCharging: Bool = false
-    @Published private(set) var isInLowPowerMode: Bool = false
-    @Published private(set) var isInitial: Bool = false
-    @Published private(set) var timeToFullCharge: Int = 0
-    @Published private(set) var statusText: String = ""
-    private var alertsArmed = AlertsArmed()
-
-    private let managerBattery = BatteryActivityManager.shared
-    private var managerBatteryId: Int?
-
+@MainActor
+final class BatteryStatusViewModel: ObservableObject {
     static let shared = BatteryStatusViewModel()
 
-    /// Initializes the view model with a given NotchViewModel instance
-    /// - Parameter vm: The NotchViewModel instance
+    /// Percent, 0…100.
+    @Published private(set) var levelBattery: Float = 0
+    @Published private(set) var maxCapacity: Float = 100
+    @Published private(set) var isPluggedIn = false
+    @Published private(set) var isCharging = false
+    @Published private(set) var isInLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+    /// Minutes, when macOS has an estimate.
+    @Published private(set) var timeToFullCharge = 0
+
+    private var alertsArmed = AlertsArmed()
+    private var source: CFRunLoopSource?
+
     private init() {
-        setupPowerStatus()
-        setupMonitor()
-    }
-
-    /// Sets up the initial power status by fetching battery information
-    private func setupPowerStatus() {
-        let batteryInfo = managerBattery.initializeBatteryInfo()
-        updateBatteryInfo(batteryInfo)
-    }
-
-    /// Sets up the monitor to observe battery events
-    private func setupMonitor() {
-        managerBatteryId = managerBattery.addObserver { [weak self] event in
-            guard let self = self else { return }
-            self.handleBatteryEvent(event)
+        update(announce: false)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        if let source = IOPSNotificationCreateRunLoopSource({ context in
+            guard let context else { return }
+            let model = Unmanaged<BatteryStatusViewModel>.fromOpaque(context).takeUnretainedValue()
+            MainActor.assumeIsolated { model.update(announce: true) }
+        }, context)?.takeRetainedValue() {
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
+            self.source = source
+        }
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.isInLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                self.showInNotch()
+            }
         }
     }
 
-    /// Handles battery events and updates the corresponding properties
-    /// - Parameter event: The battery event to handle
-    private func handleBatteryEvent(_ event: BatteryActivityManager.BatteryEvent) {
-        switch event {
-        case .powerSourceChanged(let isPluggedIn):
-            print("🔌 Power source: \(isPluggedIn ? "Connected" : "Disconnected")")
-            withAnimation {
-                self.isPluggedIn = isPluggedIn
-                self.statusText = isPluggedIn ? "Plugged In" : "Unplugged"
-                self.notifyImportanChangeStatus()
-            }
-
-        case .batteryLevelChanged(let level):
-            let previous = self.levelBattery
-            withAnimation {
-                self.levelBattery = level
-            }
-            if let alert = Self.levelAlert(from: previous, to: level, pluggedIn: self.isPluggedIn, armed: &self.alertsArmed),
-               Defaults[.showPowerStatusNotifications] {
-                Self.announce(alert)
-            }
-
-        case .lowPowerModeChanged(let isEnabled):
-            print("⚡ Low power mode: \(isEnabled ? "Enabled" : "Disabled")")
-            self.notifyImportanChangeStatus()
-            withAnimation {
-                self.isInLowPowerMode = isEnabled
-                self.statusText = "Low Power: \(self.isInLowPowerMode ? "On" : "Off")"
-            }
-
-        case .isChargingChanged(let isCharging):
-            print("🔌 Charging: \(isCharging ? "Yes" : "No")")
-            print("maxCapacity: \(self.maxCapacity)")
-            print("levelBattery: \(self.levelBattery)")
-            self.notifyImportanChangeStatus()
-            withAnimation {
-                self.isCharging = isCharging
-                self.statusText =
-                    isCharging
-                    ? "Charging battery"
-                    : (self.levelBattery < self.maxCapacity ? "Not charging" : "Full charge")
-            }
-
-        case .timeToFullChargeChanged(let time):
-            print("🕒 Time to full charge: \(time) minutes")
-            withAnimation {
-                self.timeToFullCharge = time
-            }
-
-        case .maxCapacityChanged(let capacity):
-            print("🔋 Max capacity: \(capacity)")
-            withAnimation {
-                self.maxCapacity = capacity
-            }
-
-        case .error(let description):
-            print("⚠️ Error: \(description)")
-        }
+    /// The internal battery's state, or nil on a Mac without one.
+    struct Reading: Equatable {
+        var level: Float
+        var maxCapacity: Float
+        var pluggedIn: Bool
+        var charging: Bool
+        var minutesToFull: Int
     }
 
-    /// Updates the battery information with the given BatteryInfo instance
-    /// - Parameter batteryInfo: The BatteryInfo instance containing the battery data
-    private func updateBatteryInfo(_ batteryInfo: BatteryInfo) {
+    nonisolated static func read() -> Reading? {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
+        for source in list {
+            guard let d = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                  d[kIOPSTypeKey] as? String == kIOPSInternalBatteryType else { continue }
+            return reading(from: d)
+        }
+        return nil
+    }
+
+    /// One power source description (IOKit's keys) as a reading.
+    nonisolated static func reading(from d: [String: Any]) -> Reading? {
+        guard let current = (d[kIOPSCurrentCapacityKey] as? NSNumber)?.floatValue else { return nil }
+        let max = (d[kIOPSMaxCapacityKey] as? NSNumber)?.floatValue ?? 100
+        // Capacity is usually already a percentage; older Macs report raw mAh
+        let level = max > 0 && max != 100 ? current / max * 100 : current
+        return Reading(level: min(level, 100), maxCapacity: max,
+                       pluggedIn: d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue,
+                       charging: d[kIOPSIsChargingKey] as? Bool ?? false,
+                       minutesToFull: Swift.max((d[kIOPSTimeToFullChargeKey] as? Int) ?? 0, 0))
+    }
+
+    private func update(announce: Bool) {
+        guard let r = Self.read() else { return }
+        let previous = levelBattery
+        let plugChanged = r.pluggedIn != isPluggedIn
+        let chargingChanged = r.charging != isCharging
         withAnimation {
-            self.levelBattery = batteryInfo.currentCapacity
-            self.isPluggedIn = batteryInfo.isPluggedIn
-            self.isCharging = batteryInfo.isCharging
-            self.isInLowPowerMode = batteryInfo.isInLowPowerMode
-            self.timeToFullCharge = batteryInfo.timeToFullCharge
-            self.maxCapacity = batteryInfo.maxCapacity
-            self.statusText = batteryInfo.isPluggedIn ? "Plugged In" : "Unplugged"
+            levelBattery = r.level
+            maxCapacity = r.maxCapacity
+            isPluggedIn = r.pluggedIn
+            isCharging = r.charging
+            timeToFullCharge = r.minutesToFull
+        }
+        guard announce else { return }
+        if plugChanged || chargingChanged { showInNotch() }
+        if let alert = Self.levelAlert(from: previous, to: r.level, pluggedIn: r.pluggedIn, armed: &alertsArmed),
+           Defaults[.showPowerStatusNotifications] {
+            Self.announce(alert)
         }
     }
 
-    /// Notifies important changes in the battery status with an optional delay
-    /// - Parameter delay: The delay before notifying the change, default is 0.0
-    private func notifyImportanChangeStatus(delay: Double = 0.0) {
-        Task {
-            try? await Task.sleep(for: .seconds(delay))
-            self.coordinator.toggleExpandingView(status: true, type: .battery)
-        }
+    private func showInNotch() {
+        NotchCoordinator.shared.toggleExpandingView(status: true, type: .battery)
     }
-
-    deinit {
-        print("🔌 Cleaning up battery monitoring...")
-        if let managerBatteryId: Int = managerBatteryId {
-            managerBattery.removeObserver(byId: managerBatteryId)
-        }
-    }
-
 }
 
 // MARK: - Low and full

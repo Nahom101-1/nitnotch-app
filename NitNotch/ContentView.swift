@@ -16,11 +16,9 @@ import SwiftUIIntrospect
 @MainActor
 struct ContentView: View {
     @EnvironmentObject var vm: NotchViewModel
-    @ObservedObject var webcamManager = WebcamManager.shared
 
     @ObservedObject var coordinator = NotchCoordinator.shared
     @ObservedObject var musicManager = MusicManager.shared
-    @ObservedObject var batteryModel = BatteryStatusViewModel.shared
     @ObservedObject var glyphSources = GlyphSources.shared
     @ObservedObject var licence = LicenceStore.shared
     @State private var hoverTask: Task<Void, Never>?
