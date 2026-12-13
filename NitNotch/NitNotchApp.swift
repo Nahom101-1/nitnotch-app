@@ -2,312 +2,108 @@
 //  NitNotchApp.swift
 //  NitNotch
 //
-//  Created by Harsh Vardhan  Goswami  on 02/08/24.
+//  The app: a menu bar item, and the notch itself (NotchDisplays). Launch starts the
+//  services in order, routes settings changes, the lock screen, wake and the keyboard
+//  shortcuts to the notches, and handles nitnotch:// links from scripts and hooks.
 //
 
-import AVFoundation
-import Combine
+import AppKit
 import Defaults
 import KeyboardShortcuts
 import SwiftUI
 
 @main
-struct DynamicNotchApp: App {
+struct NitNotchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @Default(.menubarIcon) var showMenuBarIcon
-    @Environment(\.openWindow) var openWindow
+    @Default(.menubarIcon) private var showMenuBarIcon
 
     var body: some Scene {
         MenuBarExtra("NitNotch", image: "MenuBarIcon", isInserted: $showMenuBarIcon) {
             LicenceMenuItem()
             Button("Settings") {
-                DispatchQueue.main.async {
-                    SettingsWindowController.shared.showWindow()
-                }
+                DispatchQueue.main.async { SettingsWindowController.shared.showWindow() }
             }
             .keyboardShortcut(KeyEquivalent(","), modifiers: .command)
             FocusTimerMenu()
             Divider()
-            Button("Send Feedback…") {
-                FeedbackWindowController.shared.show()
-            }
+            Button("Send Feedback…") { FeedbackWindowController.shared.show() }
             CheckForUpdatesItem()
-            Button("Restart NitNotch") {
-                ApplicationRelauncher.restart()
-            }
-            Button("Quit", role: .destructive) {
-                NSApplication.shared.terminate(self)
-            }
-            .keyboardShortcut(KeyEquivalent("Q"), modifiers: .command)
+            Button("Restart NitNotch") { ApplicationRelauncher.restart() }
+            Button("Quit", role: .destructive) { NSApplication.shared.terminate(nil) }
+                .keyboardShortcut(KeyEquivalent("Q"), modifiers: .command)
         }
     }
 }
 
-class AppDelegate: NSObject, NSApplicationDelegate {
-    var statusItem: NSStatusItem?
-    var windows: [String: NSWindow] = [:] // UUID -> NSWindow
-    var viewModels: [String: NotchViewModel] = [:] // UUID -> NotchViewModel
-    var window: NSWindow?
-    let vm: NotchViewModel = .init()
-    @ObservedObject var coordinator = NotchCoordinator.shared
-    var whatsNewWindow: NSWindow?
-    var timer: Timer?
-    var closeNotchTask: Task<Void, Never>?
-    private var previousScreens: [NSScreen]?
-    private var onboardingWindowController: NSWindowController?
-    private var screenLockedObserver: Any?
-    private var screenUnlockedObserver: Any?
-    private var isScreenLocked: Bool = false
-    /// One `didChangeScreen` observer per notch window, removed with the window.
-    private var screenObservers: [ObjectIdentifier: NSObjectProtocol] = [:]
-    private var dragDetectors: [String: DragDetector] = [:] // UUID -> DragDetector
+extension Notification.Name {
+    static let selectedScreenChanged = Notification.Name("SelectedScreenChanged")
+    static let notchHeightChanged = Notification.Name("NotchHeightChanged")
+    static let showOnAllDisplaysChanged = Notification.Name("showOnAllDisplaysChanged")
+    static let automaticallySwitchDisplayChanged = Notification.Name("automaticallySwitchDisplayChanged")
+    static let expandedDragDetectionChanged = Notification.Name("expandedDragDetectionChanged")
+}
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        return false
-    }
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let displays = NotchDisplays()
+    private lazy var dragWatch = NotchDragWatch(displays: displays)
+    private var onboarding: NSWindowController?
+    /// The shortcut opened the notch; it closes itself unless the pointer arrives.
+    private var shortcutClose: Task<Void, Never>?
+    private var tokens: [(NotificationCenter, NSObjectProtocol)] = []
 
-    func applicationWillTerminate(_ notification: Notification) {
-        // The Tray saves in the background; finish before the app goes
-        ShelfPersistenceService.shared.flush()
-        NotificationCenter.default.removeObserver(self)
-        if let observer = screenLockedObserver {
-            DistributedNotificationCenter.default().removeObserver(observer)
-            screenLockedObserver = nil
-        }
-        if let observer = screenUnlockedObserver {
-            DistributedNotificationCenter.default().removeObserver(observer)
-            screenUnlockedObserver = nil
-        }
-        MusicManager.shared.destroy()
-        cleanupDragDetectors()
-        cleanupWindows()
-        XPCHelperClient.shared.stopMonitoringAccessibilityAuthorization()
-    }
+    /// The notch view model for one-display mode (kept for code that predates all-displays).
+    var vm: NotchViewModel { displays.singleModel }
 
-    @MainActor
-    func onScreenLocked(_ notification: Notification) {
-        isScreenLocked = true
-        if !Defaults[.showOnLockScreen] {
-            cleanupWindows()
-        } else {
-            enableSkyLightOnAllWindows()
-        }
-    }
+    private var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
-    @MainActor
-    func onScreenUnlocked(_ notification: Notification) {
-        isScreenLocked = false
-        if !Defaults[.showOnLockScreen] {
-            adjustWindowPosition(changeAlpha: true)
-        } else {
-            disableSkyLightOnAllWindows()
-        }
-    }
-    
-    @MainActor
-    private func enableSkyLightOnAllWindows() {
-        if Defaults[.showOnAllDisplays] {
-            windows.values.forEach { window in
-                if let skyWindow = window as? NotchWindow {
-                    skyWindow.enableSkyLight()
-                }
-            }
-        } else {
-            if let skyWindow = window as? NotchWindow {
-                skyWindow.enableSkyLight()
-            }
-        }
-    }
-    
-    @MainActor
-    private func disableSkyLightOnAllWindows() {
-        // Delay disabling SkyLight to avoid flicker during unlock transition
-        Task {
-            try? await Task.sleep(for: .milliseconds(150))
-            await MainActor.run {
-                if Defaults[.showOnAllDisplays] {
-                    self.windows.values.forEach { window in
-                        if let skyWindow = window as? NotchWindow {
-                            skyWindow.disableSkyLight()
-                        }
-                    }
-                } else {
-                    if let skyWindow = self.window as? NotchWindow {
-                        skyWindow.disableSkyLight()
-                    }
-                }
-            }
-        }
-    }
-
-    private func cleanupWindows(shouldInvert: Bool = false) {
-        let shouldCleanupMulti = shouldInvert ? !Defaults[.showOnAllDisplays] : Defaults[.showOnAllDisplays]
-        
-        if shouldCleanupMulti {
-            windows.values.forEach(closeNotchWindow)
-            windows.removeAll()
-            viewModels.removeAll()
-        } else if let window = window {
-            closeNotchWindow(window)
-            self.window = nil
-        }
-    }
-
-    private func closeNotchWindow(_ window: NSWindow) {
-        if let observer = screenObservers.removeValue(forKey: ObjectIdentifier(window)) {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        window.close()
-        NotchSpaceManager.shared.notchSpace.windows.remove(window)
-    }
-
-    private func cleanupDragDetectors() {
-        dragDetectors.values.forEach { detector in
-            detector.stopMonitoring()
-        }
-        dragDetectors.removeAll()
-    }
-
-    private func setupDragDetectors() {
-        cleanupDragDetectors()
-
-        guard Defaults[.expandedDragDetection] else { return }
-
-        if Defaults[.showOnAllDisplays] {
-            for screen in NSScreen.screens {
-                setupDragDetectorForScreen(screen)
-            }
-        } else {
-            let preferredScreen: NSScreen? = window?.screen
-                ?? NSScreen.screen(withUUID: coordinator.selectedScreenUUID)
-                ?? NSScreen.main
-
-            if let screen = preferredScreen {
-                setupDragDetectorForScreen(screen)
-            }
-        }
-    }
-
-    private func setupDragDetectorForScreen(_ screen: NSScreen) {
-        guard let uuid = screen.displayUUID else { return }
-        
-        let screenFrame = screen.frame
-        let notchHeight = openNotchSize.height
-        let notchWidth = openNotchSize.width
-        
-        // Create notch region at the top-center of the screen where an open notch would occupy
-        let notchRegion = CGRect(
-            x: screenFrame.midX - notchWidth / 2,
-            y: screenFrame.maxY - notchHeight,
-            width: notchWidth,
-            height: notchHeight
-        )
-        
-        let detector = DragDetector(notchRegion: notchRegion)
-        
-        detector.onDragEntersNotchRegion = { [weak self] in
-            Task { @MainActor in
-                self?.handleDragEntersNotchRegion(onScreen: screen)
-            }
-        }
-        
-        dragDetectors[uuid] = detector
-        detector.startMonitoring()
-    }
-
-    private func handleDragEntersNotchRegion(onScreen screen: NSScreen) {
-        guard let uuid = screen.displayUUID else { return }
-        
-        if Defaults[.showOnAllDisplays], let viewModel = viewModels[uuid] {
-            viewModel.open()
-            coordinator.currentView = .shelf
-        } else if !Defaults[.showOnAllDisplays], let windowScreen = window?.screen, screen == windowScreen {
-            vm.open()
-            coordinator.currentView = .shelf
-        }
-    }
-
-    private func createNotchWindow(for screen: NSScreen, with viewModel: NotchViewModel) -> NSWindow {
-        let rect = NSRect(x: 0, y: 0, width: windowSize.width, height: windowSize.height)
-        let styleMask: NSWindow.StyleMask = [.borderless, .nonactivatingPanel, .utilityWindow, .hudWindow]
-        
-        let window = NotchWindow(contentRect: rect, styleMask: styleMask, backing: .buffered, defer: false)
-        
-        // Enable SkyLight only when screen is locked
-        if isScreenLocked {
-            window.enableSkyLight()
-        } else {
-            window.disableSkyLight()
-        }
-
-        // The window sits over the menu bar and camera housing, where macOS reports a top
-        // safe-area inset; honouring it pushed the open notch ~14 pt down, letting the menu
-        // bar show above it
-        let hostingView = NSHostingView(
-            rootView: ContentView()
-                .environmentObject(viewModel)
-                // Fill the window and hang from its top edge; sized to fit, the content sat at
-                // the bottom (AppKit's origin), leaving a strip of menu bar above the open notch
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .ignoresSafeArea()
-        )
-        hostingView.safeAreaRegions = []
-        window.contentView = hostingView
-
-        window.orderFrontRegardless()
-        NotchSpaceManager.shared.notchSpace.windows.insert(window)
-        AuraWindow.attach(to: window, viewModel: viewModel)
-
-        // Observe when the window's screen changes so we can update drag detectors
-        screenObservers[ObjectIdentifier(window)] = NotificationCenter.default.addObserver(
-            forName: NSWindow.didChangeScreenNotification,
-            object: window,
-            queue: .main) { [weak self] _ in
-                Task { @MainActor in
-                    self?.setupDragDetectors()
-                }
-        }
-        return window
-    }
-
-    @MainActor
-    private func positionWindow(_ window: NSWindow, on screen: NSScreen, changeAlpha: Bool = false) {
-        if changeAlpha {
-            window.alphaValue = 0
-        }
-
-        let screenFrame = screen.frame
-        window.setFrameOrigin(
-            NSPoint(
-                x: screenFrame.origin.x + (screenFrame.width / 2) - window.frame.width / 2,
-                y: screenFrame.origin.y + screenFrame.height - window.frame.height
-            ))
-        window.alphaValue = 1
-    }
-
-    /// nitnotch:// URLs from the `nitnotch` CLI, hooks and scripts.
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls {
-            if SpotifyAuth.shared.handle(url: url) { continue }
-            if handleNotchURL(url) { continue }
-            if AgentCenter.handle(url) { continue }
-            PingCenter.shared.handle(url: url)
-        }
-    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
+        guard !isTesting else { return }
         Migrations.run()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Unit tests run inside the app; they need its code, not its windows
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
+        guard !isTesting else { return }
         NitTheme.registerFonts()
+        startServices()
+        displays.refresh(fadeIn: true)
+        _ = displays.screensChanged()
+        dragWatch.refresh()
+        observe()
+        installShortcuts()
         // After the notch is up: the first start waits for the Bluetooth permission prompt
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             MainActor.assumeIsolated { BluetoothAudioManager.shared.follow() }
         }
+        if NotchCoordinator.shared.firstLaunch {
+            DispatchQueue.main.async { self.showOnboarding() }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // The Tray saves in the background; finish before the app goes
+        ShelfPersistenceService.shared.flush()
+        for (center, token) in tokens { center.removeObserver(token) }
+        MusicManager.shared.destroy()
+        dragWatch.stop()
+        displays.closeAll()
+        XPCHelperClient.shared.stopMonitoringAccessibilityAuthorization()
+    }
+
+    /// nitnotch:// links from the `nitnotch` CLI, agent hooks and scripts; Spotify's sign-in.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            if SpotifyAuth.shared.handle(url: url) || openOrClose(url) || AgentCenter.handle(url) { continue }
+            PingCenter.shared.handle(url: url)
+        }
+    }
+
+    // MARK: - Launch
+
+    private func startServices() {
         FocusTimerManager.shared.installShortcut()
         TrackChangeFlash.shared.start()
         SpotifyStore.shared.start()
@@ -322,328 +118,102 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         UnreadWatcher.shared.start()
         ShelfStateViewModel.shared.startExpiry()
         _ = Updates.shared
+    }
 
+    private func observe() {
+        let center = NotificationCenter.default
+        func on(_ name: Notification.Name, _ center: NotificationCenter = center, _ act: @escaping @MainActor () -> Void) {
+            tokens.append((center, center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated(act)
+            }))
+        }
+        // Displays and settings
+        on(NSApplication.didChangeScreenParametersNotification) { [unowned self] in
+            // Only real changes: macOS posts this for many reasons
+            guard displays.screensChanged() else { return }
+            displays.refresh()
+            dragWatch.refresh()
+        }
+        on(.selectedScreenChanged) { [unowned self] in displays.refresh(fadeIn: true); dragWatch.refresh() }
+        on(.notchHeightChanged) { [unowned self] in displays.refresh(); dragWatch.refresh() }
+        on(.showOnAllDisplaysChanged) { [unowned self] in displays.rebuild(); dragWatch.refresh() }
+        on(.automaticallySwitchDisplayChanged) { [unowned self] in displays.refresh(fadeIn: true); dragWatch.refresh() }
+        on(.expandedDragDetectionChanged) { [unowned self] in dragWatch.refresh() }
+
+        // Sleep and wake
         let workspace = NSWorkspace.shared.notificationCenter
-        workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { NitRuntime.shared.isDisplayAsleep = true }
-        }
+        on(NSWorkspace.screensDidSleepNotification, workspace) { NitRuntime.shared.isDisplayAsleep = true }
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
-            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.systemDidWake() }
+            on(name, workspace) { [unowned self] in
+                // The music app may have moved on and displays may have changed
+                NitRuntime.shared.isDisplayAsleep = false
+                displays.refresh()
+                dragWatch.refresh()
+                MusicManager.shared.systemDidWake()
             }
         }
 
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(screenConfigurationDidChange),
-            name: NSApplication.didChangeScreenParametersNotification,
-            object: nil
-        )
+        // The lock screen
+        let distributed = DistributedNotificationCenter.default()
+        on(.init("com.apple.screenIsLocked"), distributed) { [unowned self] in displays.setLocked(true) }
+        on(.init("com.apple.screenIsUnlocked"), distributed) { [unowned self] in displays.setLocked(false) }
+    }
 
-        NotificationCenter.default.addObserver(
-            forName: Notification.Name.selectedScreenChanged, object: nil, queue: nil
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.adjustWindowPosition(changeAlpha: true)
-                self?.setupDragDetectors()
-            }
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: Notification.Name.notchHeightChanged, object: nil, queue: nil
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.adjustWindowPosition()
-                self?.setupDragDetectors()
-            }
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: Notification.Name.automaticallySwitchDisplayChanged, object: nil, queue: nil
-        ) { [weak self] _ in
-            guard let self = self, let window = self.window else { return }
-            Task { @MainActor in
-                window.alphaValue = self.coordinator.selectedScreenUUID == self.coordinator.preferredScreenUUID ? 1 : 0
-            }
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: Notification.Name.showOnAllDisplaysChanged, object: nil, queue: nil
-        ) { [weak self] _ in
-            Task { @MainActor in
-                guard let self = self else { return }
-                self.cleanupWindows(shouldInvert: true)
-                self.adjustWindowPosition(changeAlpha: true)
-                self.setupDragDetectors()
-            }
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: Notification.Name.expandedDragDetectionChanged, object: nil, queue: nil
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.setupDragDetectors()
-            }
-        }
-
-        // Use closure-based observers for DistributedNotificationCenter and keep tokens for removal
-        screenLockedObserver = DistributedNotificationCenter.default().addObserver(
-            forName: NSNotification.Name(rawValue: "com.apple.screenIsLocked"),
-            object: nil, queue: .main) { [weak self] notification in
-                Task { @MainActor in
-                    self?.onScreenLocked(notification)
-                }
-        }
-
-        screenUnlockedObserver = DistributedNotificationCenter.default().addObserver(
-            forName: NSNotification.Name(rawValue: "com.apple.screenIsUnlocked"),
-            object: nil, queue: .main) { [weak self] notification in
-                Task { @MainActor in
-                    self?.onScreenUnlocked(notification)
-                }
-        }
-
+    private func installShortcuts() {
         KeyboardShortcuts.onKeyDown(for: .toggleSneakPeek) {
             Task { @MainActor in TrackChangeFlash.shared.replay() }
         }
-
         KeyboardShortcuts.onKeyDown(for: .toggleNotchOpen) { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let mouseLocation = NSEvent.mouseLocation
-
-                // The notch on the display under the pointer
-                var viewModel = self.vm
-                var notchWindow = self.window
-                if Defaults[.showOnAllDisplays],
-                   let screen = NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) }),
-                   let uuid = screen.displayUUID, let screenViewModel = self.viewModels[uuid] {
-                    viewModel = screenViewModel
-                    notchWindow = self.windows[uuid]
-                }
-
-                self.closeNotchTask?.cancel()
-                self.closeNotchTask = nil
-
-                switch viewModel.notchState {
-                case .closed:
-                    viewModel.open()
-                    // Opened from the keyboard, it closes itself after a moment, unless the
-                    // pointer has moved onto it in the meantime
-                    self.closeNotchTask = Task { @MainActor [weak viewModel, weak notchWindow] in
-                        try? await Task.sleep(for: .seconds(3))
-                        guard !Task.isCancelled,
-                              notchWindow?.frame.contains(NSEvent.mouseLocation) != true else { return }
-                        viewModel?.close()
-                    }
-                case .open:
-                    viewModel.close()
-                }
-            }
-        }
-
-        if !Defaults[.showOnAllDisplays] {
-            // Launched with no display (clamshell, headless): the window comes with the first screen
-            if let screen = NSScreen.main ?? NSScreen.screens.first {
-                self.window = createNotchWindow(for: screen, with: self.vm)
-            }
-            adjustWindowPosition(changeAlpha: true)
-        } else {
-            adjustWindowPosition(changeAlpha: true)
-        }
-
-        setupDragDetectors()
-
-        if coordinator.firstLaunch {
-            DispatchQueue.main.async {
-                self.showOnboardingWindow()
-            }
-        } else if MusicManager.shared.isNowPlayingDeprecated
-            && Defaults[.mediaController] == .nowPlaying
-        {
-            DispatchQueue.main.async {
-                self.showOnboardingWindow(step: .musicPermission)
-            }
-        }
-
-        previousScreens = NSScreen.screens
-    }
-
-    @objc func screenConfigurationDidChange() {
-        let currentScreens = NSScreen.screens
-
-        let screensChanged =
-            currentScreens.count != previousScreens?.count
-            || Set(currentScreens.compactMap { $0.displayUUID })
-                != Set(previousScreens?.compactMap { $0.displayUUID } ?? [])
-            || Set(currentScreens.map { $0.frame }) != Set(previousScreens?.map { $0.frame } ?? [])
-            || currentScreens.map(\.backingScaleFactor) != (previousScreens?.map(\.backingScaleFactor) ?? [])
-
-        previousScreens = currentScreens
-
-        if screensChanged {
-            // Move and resize the windows we have; adjustWindowPosition adds and removes
-            // per display, so open notches and shelf state survive a display change
-            DispatchQueue.main.async { [weak self] in
-                self?.adjustWindowPosition()
-                self?.setupDragDetectors()
-            }
+            Task { @MainActor in self?.toggleFromKeyboard() }
         }
     }
 
-    /// nitnotch://open and nitnotch://close, for Shortcuts and scripts; acts on the notch
-    /// of the display under the pointer.
-    private func handleNotchURL(_ url: URL) -> Bool {
-        guard url.scheme == "nitnotch", let host = url.host, host == "open" || host == "close" else { return false }
-        var viewModel = vm
-        if Defaults[.showOnAllDisplays],
-           let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }),
-           let uuid = screen.displayUUID, let screenViewModel = viewModels[uuid] {
-            viewModel = screenViewModel
+    /// ⌘⇧I: opens or closes the notch on the display under the pointer. Opened this way, it
+    /// closes itself after a moment unless the pointer has moved onto it.
+    private func toggleFromKeyboard() {
+        guard let notch = displays.notch(under: NSEvent.mouseLocation) else { return }
+        shortcutClose?.cancel()
+        guard notch.model.notchState == .closed else { return notch.model.close() }
+        notch.model.open()
+        shortcutClose = Task { [weak notch = notch.window, model = notch.model] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, notch?.frame.contains(NSEvent.mouseLocation) != true else { return }
+            model.close()
         }
-        withAnimation(NitTheme.openSpring) {
-            host == "open" ? viewModel.open() : viewModel.close()
-        }
+    }
+
+    /// nitnotch://open and nitnotch://close, for Shortcuts and scripts.
+    private func openOrClose(_ url: URL) -> Bool {
+        guard url.scheme == "nitnotch", let host = url.host(), host == "open" || host == "close",
+              let notch = displays.notch(under: NSEvent.mouseLocation) else { return false }
+        withAnimation(NitTheme.openSpring) { host == "open" ? notch.model.open() : notch.model.close() }
         return true
     }
 
-    /// After sleep the music app may have moved on and displays may have changed.
-    private func systemDidWake() {
-        NitRuntime.shared.isDisplayAsleep = false
-        adjustWindowPosition()
-        setupDragDetectors()
-        MusicManager.shared.systemDidWake()
-    }
+    // MARK: - Onboarding
 
-    @objc func adjustWindowPosition(changeAlpha: Bool = false) {
-        if Defaults[.showOnAllDisplays] {
-            let currentScreenUUIDs = Set(NSScreen.screens.compactMap { $0.displayUUID })
-
-            // Remove windows for screens that no longer exist
-            for uuid in windows.keys where !currentScreenUUIDs.contains(uuid) {
-                if let window = windows[uuid] {
-                    closeNotchWindow(window)
-                    windows.removeValue(forKey: uuid)
-                    viewModels.removeValue(forKey: uuid)
-                }
-            }
-
-            // Create or update windows for all screens
-            for screen in NSScreen.screens {
-                guard let uuid = screen.displayUUID else { continue }
-                
-                if windows[uuid] == nil {
-                    let viewModel = NotchViewModel(screenUUID: uuid)
-                    let window = createNotchWindow(for: screen, with: viewModel)
-
-                    windows[uuid] = window
-                    viewModels[uuid] = viewModel
-                }
-
-                if let window = windows[uuid], let viewModel = viewModels[uuid] {
-                    positionWindow(window, on: screen, changeAlpha: changeAlpha)
-
-                    if viewModel.notchState == .closed {
-                        viewModel.close()
-                    }
-                }
-            }
-        } else {
-            let selectedScreen: NSScreen
-
-            if let preferredScreen = NSScreen.screen(withUUID: coordinator.preferredScreenUUID ?? "") {
-                coordinator.selectedScreenUUID = coordinator.preferredScreenUUID ?? ""
-                selectedScreen = preferredScreen
-            } else if Defaults[.automaticallySwitchDisplay], let mainScreen = NSScreen.main,
-                      let mainUUID = mainScreen.displayUUID {
-                coordinator.selectedScreenUUID = mainUUID
-                selectedScreen = mainScreen
-            } else {
-                if let window = window {
-                    window.alphaValue = 0
-                }
-                return
-            }
-
-            vm.screenUUID = selectedScreen.displayUUID
-            let geometry = notchGeometry(screenUUID: selectedScreen.displayUUID)
-            vm.notchSize = geometry.size
-            vm.notchKind = geometry.kind
-
-            if window == nil {
-                window = createNotchWindow(for: selectedScreen, with: vm)
-            }
-
-            if let window = window {
-                positionWindow(window, on: selectedScreen, changeAlpha: changeAlpha)
-
-                if vm.notchState == .closed {
-                    vm.close()
-                }
-            }
-        }
-    }
-
-    @objc func showMenu() {
-        statusItem?.menu?.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-    }
-
-    private func showOnboardingWindow(step: OnboardingStep = .welcome) {
-        if onboardingWindowController == nil {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 420, height: 600),
-                styleMask: [.titled, .fullSizeContentView],
-                backing: .buffered,
-                defer: false
-            )
-            window.center()
-            window.title = "Onboarding"
+    private func showOnboarding(step: OnboardingStep = .welcome) {
+        if onboarding == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 600),
+                                  styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
-            window.contentView = NSHostingView(
-                rootView: OnboardingView(
-                    step: step,
-                    onFinish: {
-                        window.orderOut(nil)
-//                        NSApp.setActivationPolicy(.accessory)
-                        window.close()
-                        NSApp.deactivate()
-                    },
-                    onOpenSettings: {
-                        window.close()
-                        SettingsWindowController.shared.showWindow()
-                    }
-                ))
             window.isRestorable = false
             window.identifier = NSUserInterfaceItemIdentifier("OnboardingWindow")
-
-            onboardingWindowController = NSWindowController(window: window)
+            window.contentView = NSHostingView(rootView: OnboardingView(
+                step: step,
+                onFinish: {
+                    window.close()
+                    NSApp.deactivate()
+                },
+                onOpenSettings: {
+                    window.close()
+                    SettingsWindowController.shared.showWindow()
+                }))
+            window.center()
+            onboarding = NSWindowController(window: window)
         }
-
-//        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        onboardingWindowController?.window?.makeKeyAndOrderFront(nil)
-        onboardingWindowController?.window?.orderFrontRegardless()
-    }
-}
-
-extension Notification.Name {
-    static let selectedScreenChanged = Notification.Name("SelectedScreenChanged")
-    static let notchHeightChanged = Notification.Name("NotchHeightChanged")
-    static let showOnAllDisplaysChanged = Notification.Name("showOnAllDisplaysChanged")
-    static let automaticallySwitchDisplayChanged = Notification.Name("automaticallySwitchDisplayChanged")
-    static let expandedDragDetectionChanged = Notification.Name("expandedDragDetectionChanged")
-}
-
-extension CGRect: @retroactive Hashable {
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(origin.x)
-        hasher.combine(origin.y)
-        hasher.combine(size.width)
-        hasher.combine(size.height)
-    }
-
-    public static func == (lhs: CGRect, rhs: CGRect) -> Bool {
-        return lhs.origin == rhs.origin && lhs.size == rhs.size
+        onboarding?.window?.makeKeyAndOrderFront(nil)
     }
 }
