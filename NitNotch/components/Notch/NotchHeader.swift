@@ -2,9 +2,9 @@
 //  NotchHeader.swift
 //  NitNotch
 //
-//  Created by Harsh Vardhan  Goswami  on 04/08/24.
-//  Restyled for NitNotch: tabs left, quiet icon controls right (timer, mirror, settings),
-//  all in the notch's ink.
+//  The open notch's top row: tabs on the left, the camera housing's width kept clear in
+//  the middle, quiet controls on the right (timer, mirror, settings). A volume or
+//  brightness change shows its level there for a moment instead.
 //
 
 import Defaults
@@ -12,69 +12,63 @@ import SwiftUI
 
 struct NotchHeader: View {
     @EnvironmentObject var vm: NotchViewModel
-    @ObservedObject var coordinator = NotchCoordinator.shared
-    @StateObject var tvm = ShelfStateViewModel.shared
-    @ObservedObject var musicManager = MusicManager.shared
-    @Default(.showMirror) var showMirror
-    @Default(.settingsIconInNotch) var showSettings
-    @Default(.showOpenNotchHUD) var showOpenNotchHUD
+    @ObservedObject private var coordinator = NotchCoordinator.shared
+    @ObservedObject private var tray = ShelfStateViewModel.shared
+    @ObservedObject private var music = MusicManager.shared
+    @ObservedObject private var camera = WebcamManager.shared
+    @Default(.showMirror) private var showMirror
+    @Default(.settingsIconInNotch) private var showSettings
+    @Default(.showOpenNotchHUD) private var showLevels
+    @Default(.showCalendar) private var showCalendar
+
+    private var showsTabs: Bool {
+        enabledTabs.count > 1 && (!tray.isEmpty || coordinator.alwaysShowTabs || showCalendar)
+    }
+
+    /// A level (volume, brightness, keyboard light, microphone) is showing in the header.
+    private var showsLevel: Bool {
+        guard showLevels, coordinator.sneakPeek.show else { return false }
+        switch coordinator.sneakPeek.type {
+        case .volume, .brightness, .backlight, .mic: return true
+        default: return false
+        }
+    }
 
     var body: some View {
         HStack(spacing: 0) {
-            HStack {
-                if (!tvm.isEmpty || coordinator.alwaysShowTabs || Defaults[.showCalendar]) && enabledTabs.count > 1 {
-                    TabSelectionView()
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Group { if showsTabs { TabSelectionView() } }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            if vm.notchState == .open {
-                Rectangle()
-                    // The cover wash keeps the hardware-notch band black itself; a painted
-                    // notch here sits lower than the real camera housing and shows on colour
-                    .fill(!musicManager.isMusicActive && vm.notchKind == .hardwareNotch ? .black : .clear)
-                    .frame(width: vm.closedNotchSize.width)
-                    .mask {
-                        NotchShape()
-                    }
-            }
+            // The camera housing: kept black while there's no song colour around it (the
+            // wash keeps it black otherwise); nothing goes here
+            NotchShape()
+                .fill(!music.isMusicActive && vm.notchKind == .hardwareNotch ? Color.black : .clear)
+                .frame(width: vm.closedNotchSize.width)
 
             HStack(spacing: NitTheme.Space.xs) {
-                if vm.notchState == .open {
-                    if isHUDType(coordinator.sneakPeek.type) && coordinator.sneakPeek.show && showOpenNotchHUD {
-                        OpenNotchHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon)
-                            .transition(.opacity)
-                    } else {
-                        Group {
-                            FocusTimerButton()
-                            if showMirror && WebcamManager.shared.cameraAvailable {
-                                NotchIconButton(symbol: "camera", label: "Mirror and lyric selfie") {
-                                    vm.toggleCameraPreview()
-                                }
-                            }
-                            if showSettings {
-                                NotchIconButton(symbol: "gearshape", label: "Settings") {
-                                    SettingsWindowController.shared.showWindow()
-                                }
+                if showsLevel {
+                    OpenNotchHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value,
+                                 icon: $coordinator.sneakPeek.icon)
+                        .transition(.opacity)
+                } else {
+                    Group {
+                        FocusTimerButton()
+                        if showMirror && camera.cameraAvailable {
+                            NotchIconButton(symbol: "camera", label: "Mirror and lyric selfie") { vm.toggleCameraPreview() }
+                        }
+                        if showSettings {
+                            NotchIconButton(symbol: "gearshape", label: "Settings") {
+                                SettingsWindowController.shared.showWindow()
                             }
                         }
-                        .transition(.opacity)
                     }
+                    .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .animation(NitMotion.quick, value: coordinator.sneakPeek.show)
         }
-        .opacity(vm.notchState == .closed ? 0 : 1)
-    }
-
-    func isHUDType(_ type: SneakContentType) -> Bool {
-        switch type {
-        case .volume, .brightness, .backlight, .mic:
-            return true
-        default:
-            return false
-        }
+        .opacity(vm.notchState == .open ? 1 : 0)
     }
 }
 
@@ -103,8 +97,4 @@ struct NotchIconButton: View {
         .onHover { hovering = $0 }
         .animation(NitMotion.quick, value: hovering)
     }
-}
-
-#Preview {
-    NotchHeader().environmentObject(NotchViewModel())
 }
