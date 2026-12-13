@@ -74,16 +74,6 @@ struct MoreOptions<Content: View>: View {
     }
 }
 
-func customBadge(text: String) -> some View {
-    Text(text)
-        .foregroundStyle(.secondary)
-        .font(.footnote.bold())
-        .padding(.vertical, 3)
-        .padding(.horizontal, 6)
-        .background(Color(nsColor: .secondarySystemFill))
-        .clipShape(.capsule)
-}
-
 extension View {
     /// Liquid Glass buttons on macOS 26 and later, bordered ones before.
     @ViewBuilder

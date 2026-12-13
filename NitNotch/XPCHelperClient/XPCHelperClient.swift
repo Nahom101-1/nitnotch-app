@@ -53,10 +53,6 @@ final class XPCHelperClient: NSObject {
         return service
     }
     
-    @MainActor
-    private func getRemoteService() -> RemoteXPCService<NitNotchHelperProtocol>? {
-        remoteService
-    }
     
     @MainActor
     private func notifyAuthorizationChange(_ granted: Bool) {

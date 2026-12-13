@@ -34,16 +34,5 @@ extension URL {
 }
 
 extension [URL] {
-    func accessSecurityScopedResources<Value>(accessor: ([URL]) async throws -> Value) async rethrows -> Value {
-        let didStart = self.map { $0.startAccessingSecurityScopedResource() }
-        
-        defer {
-            for (url, started) in zip(self, didStart) where started {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-        
-        return try await accessor(self)
-    }
 }
 
