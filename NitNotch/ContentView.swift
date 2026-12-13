@@ -21,6 +21,7 @@ struct ContentView: View {
     @ObservedObject var musicManager = MusicManager.shared
     @ObservedObject var glyphSources = GlyphSources.shared
     @ObservedObject var licence = LicenceStore.shared
+    @ObservedObject var callCheck = CallCheck.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -319,6 +320,10 @@ struct ContentView: View {
                     // Tabs crossfade in place; the panel itself doesn't move
                     if licence.isLocked {
                         PaywallCard()
+                            .notchReveal(.text)
+                            .transition(.opacity)
+                    } else if callCheck.meeting != nil {
+                        CallCheckView()
                             .notchReveal(.text)
                             .transition(.opacity)
                     } else {

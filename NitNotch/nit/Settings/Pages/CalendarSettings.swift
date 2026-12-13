@@ -21,6 +21,10 @@ struct CalendarSettings: View {
                     Text("Off").tag(0)
                     ForEach([1, 2, 5, 10, 15], id: \.self) { Text("\($0) min").tag($0) }
                 }
+                Defaults.Toggle(key: .checkCameraBeforeCalls) {
+                    Text("Check camera before video calls")
+                    Text("Clicking a meeting heads-up first shows your camera and how you're lit, then Join.")
+                }
             }
             Section("Calendars") {
                 if calendarManager.calendarAuthorizationStatus != .fullAccess {

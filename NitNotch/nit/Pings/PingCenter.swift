@@ -54,6 +54,8 @@ struct Ping: Identifiable, Equatable {
     var tag: String?
     /// The short word in the glyph, when the status word doesn't fit ("You're up").
     var badge: String?
+    /// A video call: clicking opens the pre-call check (mirror, light, Join) instead.
+    var callCheck = false
 
     var isActionable: Bool { activate != nil || link != nil }
 
@@ -99,7 +101,7 @@ final class PingCenter: ObservableObject {
 
     func post(title: String, detail: String?, status: Ping.Status, prominent: Bool? = nil,
               activate: String? = nil, link: URL? = nil, duration: TimeInterval? = nil, tag: String? = nil,
-              badge: String? = nil) {
+              badge: String? = nil, callCheck: Bool = false) {
         let now = Date()
         // A newer word on something already showing or waiting isn't more traffic: no limit
         let replaces = tag.map { tag in current?.tag == tag || queue.contains { $0.tag == tag } } ?? false
@@ -120,7 +122,8 @@ final class PingCenter: ObservableObject {
             link: link,
             duration: duration ?? displayDuration,
             tag: tag,
-            badge: badge
+            badge: badge,
+            callCheck: callCheck
         )
         recent.insert(ping, at: 0)
         recent = Array(recent.prefix(20))
@@ -154,6 +157,13 @@ final class PingCenter: ObservableObject {
     /// The click on an actionable ping: bring its app forward or open its link.
     func performAction() -> Bool {
         guard let ping = current, ping.isActionable else { return false }
+        if ping.callCheck, let link = ping.link, CallCheck.shared.wanted {
+            CallCheck.shared.begin(title: ping.title, detail: ping.detail, url: link)
+            if let tag = ping.tag { queue.removeAll { $0.tag == tag } }
+            hideCurrent()
+            // Not handled here: the notch opens, into the check
+            return false
+        }
         if let id = ping.activate, let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
             app.activate()
         } else if let link = ping.link {

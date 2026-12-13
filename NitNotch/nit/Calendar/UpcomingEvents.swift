@@ -75,6 +75,7 @@ final class UpcomingEvents {
         PingCenter.shared.post(title: event.title, detail: detail, status: .info, prominent: true,
                                link: meeting?.url ?? event.calendarAppURL(),
                                duration: min(max(until + 60, 20), 600),
-                               tag: "event-\(event.id)", badge: meeting == nil ? "Soon" : "Join")
+                               tag: "event-\(event.id)", badge: meeting == nil ? "Soon" : "Join",
+                               callCheck: meeting != nil)
     }
 }
