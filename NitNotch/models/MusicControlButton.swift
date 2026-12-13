@@ -2,99 +2,57 @@
 //  MusicControlButton.swift
 //  NitNotch
 //
-//  Created by Alexander on 2025-11-16.
+//  The buttons the player's control row can hold, five positions, in the order chosen
+//  in Settings → Music. Raw values are what's saved, so they never change.
 //
 
 import Defaults
 
 enum MusicControlButton: String, CaseIterable, Identifiable, Codable, Defaults.Serializable {
-    case shuffle
-    case previous
-    case playPause
-    case next
-    case repeatMode
-    case volume
-    case favorite
-    case goBackward
-    case goForward
+    case shuffle, previous, playPause, next, repeatMode, volume, favorite, goBackward, goForward
+    /// An empty position.
     case none
 
     var id: String { rawValue }
 
-    static let defaultLayout: [MusicControlButton] = [
-        .none,
-        .previous,
-        .playPause,
-        .next,
-        .none
-    ]
+    static let defaultLayout: [MusicControlButton] = [.none, .previous, .playPause, .next, .none]
+    static let minSlotCount = 3
+    static let maxSlotCount = 5
 
-    static let minSlotCount: Int = 3
-    static let maxSlotCount: Int = 5
-
+    /// Everything a position can hold, in menu order.
     static let pickerOptions: [MusicControlButton] = [
-        .shuffle,
-        .previous,
-        .playPause,
-        .next,
-        .repeatMode,
-        .favorite,
-        .volume,
-        .goBackward,
-        .goForward
+        .playPause, .previous, .next, .goBackward, .goForward, .shuffle, .repeatMode, .favorite, .volume,
     ]
 
     var label: String {
         switch self {
-        case .shuffle:
-            return "Shuffle"
-        case .previous:
-            return "Previous"
-        case .playPause:
-            return "Play/Pause"
-        case .next:
-            return "Next"
-        case .repeatMode:
-            return "Repeat"
-        case .volume:
-            return "Volume"
-        case .favorite:
-            return "Favorite"
-        case .goBackward:
-            return "Backward 15s"
-        case .goForward:
-            return "Forward 15s"
-        case .none:
-            return "Empty slot"
+        case .shuffle: "Shuffle"
+        case .previous: "Previous"
+        case .playPause: "Play / Pause"
+        case .next: "Next"
+        case .repeatMode: "Repeat"
+        case .volume: "Volume"
+        case .favorite: "Favourite"
+        case .goBackward: "Back 15 seconds"
+        case .goForward: "Forward 15 seconds"
+        case .none: "Nothing"
         }
     }
 
     var iconName: String {
         switch self {
-        case .shuffle:
-            return "shuffle"
-        case .previous:
-            return "backward.fill"
-        case .playPause:
-            return "playpause"
-        case .next:
-            return "forward.fill"
-        case .repeatMode:
-            return "repeat"
-        case .volume:
-            return "speaker.wave.2.fill"
-        case .favorite:
-            return "heart"
-        case .goBackward:
-            return "gobackward.15"
-        case .goForward:
-            return "goforward.15"
-        case .none:
-            return ""
+        case .shuffle: "shuffle"
+        case .previous: "backward.fill"
+        case .playPause: "play.fill"
+        case .next: "forward.fill"
+        case .repeatMode: "repeat"
+        case .volume: "speaker.wave.2.fill"
+        case .favorite: "heart"
+        case .goBackward: "gobackward.15"
+        case .goForward: "goforward.15"
+        case .none: ""
         }
     }
 
-    var prefersLargeScale: Bool {
-        self == .playPause
-    }
+    var prefersLargeScale: Bool { self == .playPause }
 }
