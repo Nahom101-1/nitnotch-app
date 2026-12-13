@@ -106,6 +106,29 @@ struct ShelfItemView: View {
                     ShelfStateViewModel.shared.setPinned(item, !item.pinned)
                 }
                 hoverButton("square.and.arrow.up", "Share") { TrayActions.share(item) }
+                if case .text(let string) = item.kind {
+                    let actions = SmartText.actions(for: string)
+                    if !actions.isEmpty {
+                        Menu {
+                            ForEach(actions) { action in
+                                Button(action.title) {
+                                    TrayActions.copyText(action.result)
+                                    flashCopied()
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "wand.and.stars")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 20, height: 20)
+                                .background(Circle().fill(.black.opacity(0.7)))
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help("More ways to copy this")
+                    }
+                }
                 Spacer(minLength: 0)
                 hoverButton("xmark", "Remove") { ShelfStateViewModel.shared.remove(item) }
             }
@@ -130,6 +153,10 @@ struct ShelfItemView: View {
 
     private func copy() {
         TrayActions.copy(item)
+        flashCopied()
+    }
+
+    private func flashCopied() {
         justCopied = true
         Task {
             try? await Task.sleep(for: .seconds(1.1))

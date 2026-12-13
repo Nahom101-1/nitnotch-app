@@ -74,12 +74,7 @@ struct TrayCard: View {
     private func preview(ink: CoverPalette) -> some View {
         switch item.kind {
         case .text(let string):
-            Text(string)
-                .font(.system(size: 10.5))
-                .foregroundStyle(ink.primaryText)
-                .lineLimit(6)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(8)
+            textPreview(string, smart: SmartText.detect(item), ink: ink)
         case .link(let url):
             VStack(spacing: 6) {
                 Image(systemName: "arrow.up.right")
@@ -105,6 +100,52 @@ struct TrayCard: View {
                     .padding(14)
             }
         }
+    }
+
+    @ViewBuilder
+    private func textPreview(_ string: String, smart: SmartText, ink: CoverPalette) -> some View {
+        switch smart {
+        case .color(let color):
+            ZStack(alignment: .bottomLeading) {
+                Color(nsColor: color)
+                Text(string.trimmingCharacters(in: .whitespacesAndNewlines))
+                    .font(NitTheme.mono(9, medium: true))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(Capsule().fill(.black.opacity(0.45)))
+                    .padding(6)
+            }
+        case .timestamp(let date):
+            VStack(alignment: .leading, spacing: 3) {
+                badge("Timestamp", ink: ink)
+                Text(date.formatted(date: .abbreviated, time: .omitted))
+                    .font(NitTheme.titleSerif(15))
+                    .foregroundStyle(ink.primaryText)
+                Text(date.formatted(date: .omitted, time: .shortened))
+                    .font(NitTheme.mono(10))
+                    .foregroundStyle(ink.secondaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(8)
+        default:
+            VStack(alignment: .leading, spacing: 4) {
+                if let label = smart.badge { badge(label, ink: ink) }
+                Text(string)
+                    .font(smart.isMonospaced ? NitTheme.mono(9) : .system(size: 10.5))
+                    .foregroundStyle(ink.primaryText)
+                    .lineLimit(smart.badge == nil ? 6 : 5)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(8)
+        }
+    }
+
+    private func badge(_ label: String, ink: CoverPalette) -> some View {
+        Text(label.uppercased())
+            .font(NitTheme.mono(7.5, medium: true))
+            .foregroundStyle(ink.accent)
+            .padding(.horizontal, 4).padding(.vertical, 1.5)
+            .background(Capsule().fill(ink.accent.opacity(0.15)))
     }
 
     private var isImage: Bool {

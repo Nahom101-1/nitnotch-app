@@ -36,6 +36,15 @@ enum TrayActions {
         Metrics.shared.count(.clipsRecopied)
     }
 
+    /// Copies a smart action's result (formatted JSON, a decoded string, a colour…).
+    static func copyText(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        ClipboardWatcher.shared.noteOwnCopy()
+        Metrics.shared.count(.clipsRecopied)
+    }
+
     /// Opens the share menu for the item at the pointer.
     static func share(_ item: ShelfItem) {
         let payload: [Any]
