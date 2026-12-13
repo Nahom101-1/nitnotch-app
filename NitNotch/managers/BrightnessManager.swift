@@ -1,130 +1,66 @@
+//
 //  BrightnessManager.swift
 //  NitNotch
 //
-//  Created by JeanLouis on 08/22/24.
+//  Screen brightness and keyboard backlight. Both are read and set through NitNotch's
+//  helper (DisplayServices and the backlight controls aren't available to the sandboxed
+//  app), and both show the level in the notch when changed from the keys.
+//
 
 import AppKit
 
-final class BrightnessManager: ObservableObject {
-	static let shared = BrightnessManager()
+@MainActor
+final class LevelControl: ObservableObject {
+    /// 0…1, as last read or set.
+    @Published private(set) var rawBrightness: Float = 0
 
-	@Published private(set) var rawBrightness: Float = 0
-	@Published private(set) var animatedBrightness: Float = 0
-	@Published private(set) var lastChangeAt: Date = .distantPast
+    private let read: () async -> Float?
+    private let write: (Float) async -> Bool
+    private let hud: SneakContentType
 
-	private let visibleDuration: TimeInterval = 1.2
-	private let client = XPCHelperClient.shared
+    fileprivate init(hud: SneakContentType, read: @escaping () async -> Float?, write: @escaping (Float) async -> Bool) {
+        self.hud = hud
+        self.read = read
+        self.write = write
+        Task { await refresh() }
+    }
 
-	private init() { refresh() }
+    func refresh() async {
+        if let level = await read(), level != rawBrightness { rawBrightness = level }
+    }
 
-	var shouldShowOverlay: Bool { Date().timeIntervalSince(lastChangeAt) < visibleDuration }
+    /// Changes the level by `delta` from what it really is now, and shows it in the notch.
+    func setRelative(delta: Float) {
+        Task {
+            let target = min(max((await read() ?? rawBrightness) + delta, 0), 1)
+            await apply(target)
+            NotchCoordinator.shared.toggleSneakPeek(status: true, type: hud, value: CGFloat(target))
+        }
+    }
 
-	func refresh() {
-		Task { @MainActor in
-			if let current = await client.currentScreenBrightness() {
-				publish(brightness: current, touchDate: false)
-			}
-		}
-	}
+    func setAbsolute(value: Float) {
+        Task { await apply(min(max(value, 0), 1)) }
+    }
 
-	@MainActor func setRelative(delta: Float) {
-		Task { @MainActor in
-			let starting = await client.currentScreenBrightness() ?? rawBrightness
-			let target = max(0, min(1, starting + delta))
-			let ok = await client.setScreenBrightness(target)
-			if ok {
-				publish(brightness: target, touchDate: true)
-			} else {
-				refresh()
-			}
-			NotchCoordinator.shared.toggleSneakPeek(status: true, type: .brightness, value: CGFloat(target))
-		}
-	}
-
-	func setAbsolute(value: Float) {
-		let clamped = max(0, min(1, value))
-		Task { @MainActor in
-			let ok = await client.setScreenBrightness(clamped)
-			if ok {
-				publish(brightness: clamped, touchDate: true)
-			} else {
-				refresh()
-			}
-		}
-	}
-
-	private func publish(brightness: Float, touchDate: Bool) {
-		DispatchQueue.main.async {
-			if self.rawBrightness != brightness || touchDate {
-				if touchDate { self.lastChangeAt = Date() }
-				self.rawBrightness = brightness
-				self.animatedBrightness = brightness
-			}
-		}
-	}
+    private func apply(_ level: Float) async {
+        if await write(level) {
+            rawBrightness = level
+        } else {
+            await refresh()
+        }
+    }
 }
 
-// (DisplayServices helpers moved into XPC helper)
-
-// MARK: - Keyboard Backlight Controller
-final class KeyboardBacklightManager: ObservableObject {
-	static let shared = KeyboardBacklightManager()
-
-	@Published private(set) var rawBrightness: Float = 0
-	@Published private(set) var lastChangeAt: Date = .distantPast
-
-	private let visibleDuration: TimeInterval = 1.2
-	private let client = XPCHelperClient.shared
-
-	private init() { refresh() }
-
-	var shouldShowOverlay: Bool { Date().timeIntervalSince(lastChangeAt) < visibleDuration }
-
-	func refresh() {
-		Task { @MainActor in
-			if let current = await client.currentKeyboardBrightness() {
-				publish(brightness: current, touchDate: false)
-			}
-		}
-	}
-
-	@MainActor func setRelative(delta: Float) {
-		Task { @MainActor in
-			let starting = await client.currentKeyboardBrightness() ?? rawBrightness
-			let target = max(0, min(1, starting + delta))
-			let ok = await client.setKeyboardBrightness(target)
-			if ok {
-				publish(brightness: target, touchDate: true)
-			} else {
-				refresh()
-			}
-			NotchCoordinator.shared.toggleSneakPeek(
-				status: true,
-				type: .backlight,
-				value: CGFloat(target)
-			)
-		}
-	}
-
-	func setAbsolute(value: Float) {
-		let clamped = max(0, min(1, value))
-		Task { @MainActor in
-			let ok = await client.setKeyboardBrightness(clamped)
-			if ok {
-				publish(brightness: clamped, touchDate: true)
-			} else {
-				refresh()
-			}
-		}
-	}
-
-	private func publish(brightness: Float, touchDate: Bool) {
-		DispatchQueue.main.async {
-			if self.rawBrightness != brightness || touchDate {
-				if touchDate { self.lastChangeAt = Date() }
-				self.rawBrightness = brightness
-			}
-		}
-	}
+@MainActor
+enum BrightnessManager {
+    static let shared = LevelControl(hud: .brightness,
+                                     read: { await XPCHelperClient.shared.currentScreenBrightness() },
+                                     write: { await XPCHelperClient.shared.setScreenBrightness($0) })
 }
 
+@MainActor
+enum KeyboardBacklightManager {
+    static let shared = LevelControl(hud: .backlight,
+                                     read: { await XPCHelperClient.shared.currentKeyboardBrightness() },
+                                     write: { await XPCHelperClient.shared.setKeyboardBrightness($0) })
+}

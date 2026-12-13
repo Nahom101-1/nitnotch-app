@@ -21,7 +21,6 @@ struct ContentView: View {
     @ObservedObject var coordinator = NotchCoordinator.shared
     @ObservedObject var musicManager = MusicManager.shared
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
-    @ObservedObject var brightnessManager = BrightnessManager.shared
     @ObservedObject var glyphSources = GlyphSources.shared
     @ObservedObject var licence = LicenceStore.shared
     @State private var hoverTask: Task<Void, Never>?
