@@ -10,6 +10,13 @@
 import AppKit
 import Combine
 
+/// Raw values are MediaRemote's.
+enum RepeatMode: Int, Codable {
+    case off = 1
+    case one = 2
+    case all = 3
+}
+
 struct PlayerSnapshot: Equatable {
     enum Artwork: Equatable {
         case data(Data)

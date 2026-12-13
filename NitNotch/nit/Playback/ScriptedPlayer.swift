@@ -35,6 +35,20 @@ struct ScriptedPlayer {
     }
 }
 
+extension ScriptedPlayer {
+    /// Just the volume, 0-100.
+    var volumeScript: String { Self.tell(appName, "return sound volume") }
+
+    /// Apple Music's own lyrics for the current song (often empty).
+    static let appleMusicLyricsScript = tell("Music", """
+        try
+            return lyrics of current track
+        on error
+            return ""
+        end try
+        """)
+}
+
 // MARK: - Spotify
 
 extension ScriptedPlayer {

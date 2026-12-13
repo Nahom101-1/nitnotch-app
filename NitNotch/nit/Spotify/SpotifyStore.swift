@@ -14,6 +14,13 @@ import Foundation
 final class SpotifyStore: ObservableObject {
     static let shared = SpotifyStore()
 
+    /// The current track's Spotify URI; does nothing if Spotify isn't open.
+    private static let trackIDScript = """
+        tell application "Spotify"
+            if it is running then return id of current track
+        end tell
+        """
+
     /// `spotify:track:…` for the song Spotify is playing, nil for anything else.
     @Published private(set) var trackURI: String?
     @Published private(set) var isLoved = false
@@ -100,7 +107,7 @@ final class SpotifyStore: ObservableObject {
         lastFailure = nil
         nextUp = nil
         guard bundle == "com.spotify.client",
-              let result = try? await AppleScriptHelper.execute("tell application \"Spotify\" to return id of current track"),
+              let result = await AppleScriptRunner.run(Self.trackIDScript),
               let uri = result.stringValue, uri.hasPrefix("spotify:track:")
         else { return }
         trackURI = uri
