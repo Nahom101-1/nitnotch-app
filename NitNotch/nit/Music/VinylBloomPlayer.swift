@@ -255,7 +255,7 @@ struct VinylBloomPlayer: View {
                 .frame(maxWidth: 220, alignment: .trailing)
                 .transition(.opacity)
             }
-            OutputButton(ink: palette.secondaryText)
+            CopyLinkButton(ink: palette.secondaryText, done: palette.accent)
             Button {
                 showLyrics.toggle()
             } label: {
@@ -455,25 +455,38 @@ private extension MusicControlButton {
     var splitsGlass: Bool { self == .playPause || self == .volume }
 }
 
-/// Where sound plays: the current device's symbol; a click lists every output. Its own
-/// view so volume changes redraw only this, not the player.
-private struct OutputButton: View {
+/// Copies the playing song's link (Spotify's page, else a search for it), ready to paste
+/// into a chat. A tick confirms it for a moment.
+private struct CopyLinkButton: View {
     let ink: Color
-    @ObservedObject private var volume = VolumeManager.shared
+    let done: Color
+    @State private var copied = false
+    @State private var reset: Task<Void, Never>?
 
     var body: some View {
-        Button {
-            OutputMenu.show()
-        } label: {
-            Image(systemName: volume.output?.symbol ?? "airplay.audio")
+        Button(action: copy) {
+            Image(systemName: copied ? "checkmark" : "link")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(ink)
+                .foregroundStyle(copied ? done : ink)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 24, height: 20)
                 .contentShape(Rectangle())
         }
-        .help(volume.output.map { "Playing through \($0.name)" } ?? "Play sound through…")
-        .accessibilityLabel("Sound output")
-        .accessibilityValue(volume.output?.name ?? "")
+        .help(copied ? "Link copied" : "Copy the song's link")
+        .accessibilityLabel(copied ? "Link copied" : "Copy song link")
+    }
+
+    private func copy() {
+        guard let link = ShareCardStore.shared.link else { return }
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(link.absoluteString, forType: .string)
+        withAnimation(NitMotion.quick) { copied = true }
+        reset?.cancel()
+        reset = Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(NitMotion.quick) { copied = false }
+        }
     }
 }

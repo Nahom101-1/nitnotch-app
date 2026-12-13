@@ -119,7 +119,7 @@ final class ShareCardStore: ObservableObject {
     }
 
     /// The track's link: Spotify's own page when SpotifyStore knows the track, else a search.
-    private var link: URL? {
+    var link: URL? {
         let music = MusicManager.shared
         guard !music.songTitle.isEmpty else { return nil }
         if let uri = SpotifyStore.shared.trackURI {
