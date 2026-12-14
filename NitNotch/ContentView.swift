@@ -34,10 +34,22 @@ struct ContentView: View {
     /// How far a pull-to-open or push-to-close has gone, for the stretch while it happens.
     @State private var pull: CGFloat = 0
     @State private var haptic = false
+    @State private var lastClosedGlyph: GlyphKind?
     @Namespace private var albumArtNamespace
 
     private var isOpen: Bool { vm.notchState == .open }
     private var festive: Bool { FestiveSeason.showsNow(enabled: christmasTheme) }
+    /// Chases when the notch has something to say; pulses with the music.
+    private var garlandMood: Garland.Mood {
+        switch glyph {
+        case nil, .christmas: return .idle
+        case .nowPlaying, .nowPlayingTitle, .lyrics: return music.isPlaying ? .music : .idle
+        default: return .chase
+        }
+    }
+    private var garlandColors: [Color] {
+        garlandMood == .music ? Array((music.ink.gradient + [music.ink.accent]).prefix(5)) : NitTheme.festiveBulbs
+    }
     private var glyph: GlyphKind? { GlyphResolver.current(vm: vm) }
     private var glyphHeight: CGFloat { max(vm.effectiveClosedNotchHeight - 12, 14) }
 
@@ -64,6 +76,19 @@ struct ContentView: View {
         .environment(\.notchNamespace, albumArtNamespace)
         .preferredColorScheme(.dark)
         .onChange(of: vm.anyDropZoneTargeting) { _, targeted in dropTargetingChanged(targeted) }
+        // Opening the notch from the Christmas tree sends the sleigh
+        .onChange(of: glyph) { _, new in
+            if new != nil || vm.notchState == .closed { lastClosedGlyph = new }
+        }
+        .onChange(of: vm.notchState) { _, state in
+            if state == .open, lastClosedGlyph == .christmas, festive { FestiveCenter.shared.sendSleigh() }
+        }
+        .onReceive(FestiveCenter.shared.$sleigh) { request in
+            // From Settings: open the notch on the screen being used
+            guard let request, request.opens, festive, vm.notchState == .closed,
+                  vm.screenUUID == NSScreen.main?.displayUUID else { return }
+            vm.open()
+        }
     }
 
     // MARK: - The shape
@@ -80,16 +105,17 @@ struct ContentView: View {
             .background {
                 ZStack {
                     CoverWash()
-                    if festive && open { SnowfallView().transition(.opacity) }
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if festive && open {
-                    FestiveLights().padding(.horizontal, bottom + 10).padding(.bottom, 1).transition(.opacity)
+                    if festive && open { SnowGlobe().transition(.opacity) }
                 }
             }
             .overlay {
-                if festive && open { SleighFlyby() }
+                if festive && open { SleighFlight() }
+            }
+            // The snow moves out of the pointer's way
+            .onContinuousHover { phase in
+                guard festive && open else { return }
+                if case .active(let location) = phase { SnowPointer.shared.location = location }
+                else { SnowPointer.shared.location = nil }
             }
             .clipShape(NotchShape(topCornerRadius: top, bottomCornerRadius: bottom, floating: vm.notchKind == .pill))
             .overlay {
@@ -106,16 +132,29 @@ struct ContentView: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                // Snow hanging from the closed notch's edge
+                // A garland hanging from the closed notch, with snow resting on its edge
                 if festive && !open && vm.effectiveClosedNotchHeight > 0 {
-                    SnowCap()
-                        .fill(NitTheme.moon.opacity(0.92))
-                        .frame(height: 8)
-                        .padding(.horizontal, bottom + 2)
-                        .offset(y: 7)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                        .transition(.opacity)
+                    ZStack(alignment: .top) {
+                        Garland(mood: garlandMood, colors: garlandColors)
+                            .padding(.horizontal, bottom - 2)
+                            .padding(.top, 1)
+                        SnowCap()
+                            .fill(NitTheme.moon.opacity(0.9))
+                            .frame(height: 3)
+                            .padding(.horizontal, bottom - 1)
+                    }
+                    .frame(height: Garland.height + 2, alignment: .top)
+                    .offset(y: Garland.height + 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if festive && !open {
+                    Confetti()
+                        .frame(width: 340, height: 150)
+                        .offset(y: 150)
                 }
             }
             // Only the open notch casts a shadow; on the closed one it smudged the menu bar

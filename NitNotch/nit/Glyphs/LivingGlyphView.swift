@@ -71,6 +71,7 @@ struct LivingGlyphView: View {
         case .hud: return (height, 44)
         case .charging, .buds, .airDrop: return (height, 48)
         case .focusTimer: return (height, 40)
+        case .christmas: return (height, 40)
         case .ping: return (height, 96)
         case .trackChange, .nowPlayingTitle: return (height, 150)
         case .lyrics:
@@ -90,7 +91,13 @@ struct LivingGlyphView: View {
         case .buds: BudsGlyph.Left()
         case .hud(let type): HUDGlyph.Left(type: type)
         case .airDrop: AirDropGlyph.Left()
-        case .ping(let status): PingGlyph.Left(status: status)
+        case .ping(let status):
+            if PingCenter.shared.current?.tag?.hasPrefix("festive-") == true {
+                ChristmasGlyph.Present()
+            } else {
+                PingGlyph.Left(status: status)
+            }
+        case .christmas: ChristmasGlyph.Tree()
         case .trackChange, .nowPlayingTitle: NowPlayingGlyph.Left()
         case .lyrics:
             if Defaults[.closedLyrics] == .left {
@@ -112,6 +119,7 @@ struct LivingGlyphView: View {
         case .hud(let type): HUDGlyph.Right(type: type)
         case .airDrop: AirDropGlyph.Right()
         case .ping: PingGlyph.Right()
+        case .christmas: ChristmasGlyph.Countdown()
         case .trackChange: TrackChangeGlyph()
         case .nowPlayingTitle: NowPlayingTitleGlyph()
         case .lyrics:
@@ -602,6 +610,8 @@ enum GlyphAccessibility {
             return "Notification: \(PingCenter.shared.current?.title ?? "")"
         case .musicFeedback(let feedback):
             return feedback.label.capitalized
+        case .christmas:
+            return FestiveSeason.countdown(on: .now).title
         }
     }
 }

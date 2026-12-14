@@ -14,6 +14,7 @@ struct LookSettings: View {
     @Default(.notchHeightMode) var notchHeightMode
     @Default(.colorMode) var colorMode
     @Default(.motionIntensity) var motionIntensity
+    @Default(.christmasTheme) var christmasTheme
 
     @State private var customAccentColor: Color = .accentColor
     @State private var selectedPreset: PresetAccentColor?
@@ -67,8 +68,15 @@ struct LookSettings: View {
 
             Section {
                 Defaults.Toggle("Christmas", key: .christmasTheme)
+                if christmasTheme && FestiveSeason.isActive(on: .now) {
+                    HStack {
+                        Button("Send the sleigh") { FestiveCenter.shared.sendSleigh(opening: true) }
+                        Button("Open the present") { FestiveGreeter.shared.present() }
+                    }
+                    .disabled(motionIntensity == .minimal)
+                }
             } footer: {
-                Text("Snow, lights and a sleigh in the notch, from 1 December to 6 January.")
+                Text("Lights under the notch, a tree counting down to Christmas, snow you can push around and a sleigh once a day. From 1 December to 6 January.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

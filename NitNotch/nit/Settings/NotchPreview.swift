@@ -61,14 +61,19 @@ struct NotchPreview: View {
                     if hasSong {
                         LinearGradient(colors: [palette.background.opacity(0.9), .black], startPoint: .bottomLeading, endPoint: .topTrailing)
                     }
-                    if FestiveSeason.showsNow(enabled: christmasTheme) { SnowfallView(count: 14) }
+                    if FestiveSeason.showsNow(enabled: christmasTheme) { SnowGlobe(settles: false) }
                 }
-            }
-            .overlay(alignment: .bottom) {
-                if FestiveSeason.showsNow(enabled: christmasTheme) { FestiveLights().padding(.horizontal, 30) }
             }
             .clipShape(NotchShape(topCornerRadius: 8, bottomCornerRadius: 22))
             .animation(NitMotion.morph, value: palette)
+            .overlay(alignment: .bottom) {
+                if FestiveSeason.showsNow(enabled: christmasTheme) {
+                    Garland(mood: music.isPlaying ? .music : .idle,
+                            colors: music.isPlaying ? Array((palette.gradient + [palette.accent]).prefix(5)) : NitTheme.festiveBulbs)
+                        .padding(.horizontal, 20)
+                        .offset(y: Garland.height)
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.bottom, 4)

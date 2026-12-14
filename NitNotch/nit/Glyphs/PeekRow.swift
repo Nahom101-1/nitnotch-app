@@ -20,7 +20,7 @@ struct PeekRow: View {
     /// Glyphs that have something more to say on hover.
     static func supports(_ kind: GlyphKind) -> Bool {
         switch kind {
-        case .nowPlaying, .lyrics, .ping: true
+        case .nowPlaying, .lyrics, .ping, .christmas: true
         default: false
         }
     }
@@ -36,6 +36,7 @@ struct PeekRow: View {
         switch kind {
         case .nowPlaying, .lyrics: nowPlaying
         case .ping: ping
+        case .christmas: christmas
         default: EmptyView()
         }
     }
@@ -60,6 +61,26 @@ struct PeekRow: View {
             .frame(height: Self.height)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([ping.title, ping.detail].compactMap { $0 }.joined(separator: ", "))
+        }
+    }
+
+    private var christmas: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { timeline in
+            let countdown = FestiveSeason.countdown(on: timeline.date)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(countdown.title)
+                    .font(NitTheme.titleSerif(15))
+                    .foregroundStyle(NitTheme.moon)
+                    .layoutPriority(1)
+                Text(countdown.detail)
+                    .font(NitTheme.mono(NitTheme.Size.caption))
+                    .foregroundStyle(NitTheme.dim)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.height)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(countdown.title), \(countdown.detail)")
         }
     }
 

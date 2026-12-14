@@ -22,6 +22,7 @@ enum GlyphKind: Hashable {
     case lyrics
     case nowPlaying
     case nowPlayingTitle
+    case christmas
 
     var haloColor: Color {
         switch self {
@@ -33,6 +34,7 @@ enum GlyphKind: Hashable {
         case .charging: return NitTheme.mint
         case .focusTimer: return NitTheme.orchid
         case .nowPlaying, .nowPlayingTitle, .trackChange, .lyrics: return NitTheme.coral
+        case .christmas: return NitTheme.mint
         }
     }
 }
@@ -80,6 +82,8 @@ enum GlyphResolver {
             }
             return closedStyle == .title ? .nowPlayingTitle : .nowPlaying
         }
+        // In the season, an idle notch shows the tree and the days to Christmas
+        if FestiveSeason.showsNow() { return .christmas }
         return nil
     }
 }
@@ -103,6 +107,7 @@ final class GlyphSources: ObservableObject {
             MusicFeedback.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             ClosedLyricsModel.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             LicenceStore.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
+            Defaults.publisher(.christmasTheme).map { _ in }.eraseToAnyPublisher(),
         ]
         Publishers.MergeMany(publishers)
             .sink { [weak self] in self?.objectWillChange.send() }

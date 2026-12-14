@@ -9,6 +9,7 @@
 
 import Defaults
 import Foundation
+import SwiftUI
 
 extension Defaults.Keys {
     /// Snow, lights and a sleigh in the notch during the Christmas season.
@@ -52,6 +53,77 @@ enum FestiveSeason {
     }
 }
 
+extension FestiveSeason {
+    /// What the notch says about the season on a given day: a short form for the glyph's
+    /// right wing, and a title and detail for the hover peek.
+    struct Countdown: Equatable {
+        let short: String
+        let title: String
+        let detail: String
+    }
+
+    static func countdown(on date: Date, calendar: Calendar = .current) -> Countdown {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let year = parts.year ?? 0, month = parts.month ?? 12, day = parts.day ?? 1
+        if month == 12 && day < 24 {
+            let days = 25 - day
+            let christmas = calendar.date(from: DateComponents(year: year, month: 12, day: 25)) ?? date
+            let weekday = christmasFormatter(calendar).string(from: christmas)
+            return Countdown(short: "\(days) d", title: "\(days) days to Christmas", detail: weekday)
+        }
+        if month == 12 && day == 24 {
+            return Countdown(short: "Eve", title: "Christmas Eve", detail: "Santa’s on his way")
+        }
+        if month == 12 && day == 25 {
+            return Countdown(short: "🎄", title: "Merry Christmas", detail: "from NitNotch")
+        }
+        if month == 12 {
+            return Countdown(short: "❄︎", title: "Happy holidays", detail: "\(32 - day) days to \(year + 1)")
+        }
+        return Countdown(short: "❄︎", title: "Happy New Year", detail: "\(year)")
+    }
+
+    private static func christmasFormatter(_ calendar: Calendar) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "EEEE d MMMM"
+        return formatter
+    }
+}
+
+/// Asks the open notch for the sleigh and the closed notch for confetti.
+@MainActor
+final class FestiveCenter: ObservableObject {
+    static let shared = FestiveCenter()
+
+    struct SleighRequest: Equatable {
+        let id = UUID()
+        /// Open the notch for it (from Settings, where the notch is closed).
+        let opens: Bool
+    }
+
+    @Published private(set) var sleigh: SleighRequest?
+    @Published private(set) var confetti: Date?
+    /// A sleigh asked for while the notch was closed flies when it next opens.
+    var sleighPending = false
+
+    func sendSleigh(opening: Bool = false) {
+        sleighPending = true
+        sleigh = SleighRequest(opens: opening)
+    }
+
+    func celebrate() { confetti = .now }
+}
+
+/// Where the pointer is over the open notch, read by the snow each frame.
+@MainActor
+final class SnowPointer {
+    static let shared = SnowPointer()
+    var location: CGPoint?
+}
+
 /// Wishes a merry Christmas on the 24th and 25th, the first time NitNotch runs that day.
 @MainActor
 final class FestiveGreeter {
@@ -70,7 +142,15 @@ final class FestiveGreeter {
     func greetIfDue(now: Date = .now) {
         guard Defaults[.christmasTheme], FestiveSeason.isChristmas(now),
               FestiveSeason.claimDay(.lastChristmasGreeting, date: now) else { return }
-        PingCenter.shared.post(title: "Merry Christmas", detail: "from NitNotch", status: .info, prominent: true,
-                               duration: 12, tag: "festive-\(FestiveSeason.dayKey(now))", badge: "🎄")
+        present(now: now)
+    }
+
+    /// The present: a gift that opens in the closed notch, confetti, and the greeting.
+    func present(now: Date = .now) {
+        let countdown = FestiveSeason.isChristmas(now) ? FestiveSeason.countdown(on: now)
+            : FestiveSeason.Countdown(short: "🎄", title: "Merry Christmas", detail: "from NitNotch")
+        PingCenter.shared.post(title: countdown.title, detail: countdown.detail, status: .info, prominent: true,
+                               duration: 12, tag: "festive-\(FestiveSeason.dayKey(now))", badge: "🎁")
+        FestiveCenter.shared.celebrate()
     }
 }
