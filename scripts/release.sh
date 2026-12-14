@@ -67,6 +67,13 @@ xcodebuild archive -quiet \
   "${SIGNING[@]}"
 
 ditto "$ARCHIVE/Products/Applications/NitNotch.app" "$APP"
+if [ -z "${NITNOTCH_SIGN_IDENTITY:-}" ]; then
+  # An ad-hoc signature is named by the build's hash, so macOS would drop the user's
+  # privacy approvals (Automation for Spotify and Music) with every update. Name it by
+  # the bundle ID instead; a Developer ID does this through the team ID.
+  codesign --force -s - --preserve-metadata=entitlements,flags \
+    -r='designated => identifier "com.nahom101.nitnotch"' "$APP"
+fi
 codesign --verify --deep --strict "$APP"
 
 notarize() {

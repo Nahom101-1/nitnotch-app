@@ -26,6 +26,10 @@ mkdir -p "$HOME/Applications"
 rm -rf "$APP"
 cp -R "$DERIVED/Build/Products/Release/NitNotch.app" "$APP"
 codesign --force --deep -s - --entitlements NitNotch/NitNotch.entitlements "$APP"
+# Name the app by its bundle ID rather than this build's hash, so privacy approvals
+# (Automation for Spotify and Music) carry over to the next build
+codesign --force -s - --entitlements NitNotch/NitNotch.entitlements \
+  -r='designated => identifier "com.nahom101.nitnotch"' "$APP"
 
 open -g "$APP"
 echo "Installed and running."

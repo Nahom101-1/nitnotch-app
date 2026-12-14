@@ -35,6 +35,37 @@ enum AppleScriptRunner {
     }
 }
 
+/// Whether macOS lets NitNotch script each music app. macOS keeps the user's answer
+/// against the build it was given to; after an update to a build it doesn't match, the
+/// answer is a silent no and macOS doesn't ask again, so the player says so instead.
+@MainActor
+final class AutomationAccess: ObservableObject {
+    static let shared = AutomationAccess()
+    @Published private(set) var blocked: Set<String> = []
+
+    private init() {}
+
+    /// Checks without asking, after a script failed.
+    func check(_ bundleID: String) async {
+        let status = await Task.detached(priority: .utility) {
+            let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
+            return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false)
+        }.value
+        set(bundleID, blocked: status == OSStatus(errAEEventNotPermitted))
+    }
+
+    func set(_ bundleID: String, blocked: Bool) {
+        guard self.blocked.contains(bundleID) != blocked else { return }
+        if blocked { self.blocked.insert(bundleID) } else { self.blocked.remove(bundleID) }
+    }
+
+    /// System Settings → Privacy & Security → Automation.
+    static func openSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") else { return }
+        NSWorkspace.shared.open(url)
+    }
+}
+
 @MainActor
 final class ScriptedPlayerSource: MusicSource {
     let player: ScriptedPlayer
@@ -90,7 +121,12 @@ final class ScriptedPlayerSource: MusicSource {
     }
 
     func refresh() async {
-        guard isPlayerRunning, let reply = await AppleScriptRunner.run(player.stateScript) else { return }
+        guard isPlayerRunning else { return }
+        guard let reply = await AppleScriptRunner.run(player.stateScript) else {
+            await AutomationAccess.shared.check(player.bundleID)
+            return
+        }
+        AutomationAccess.shared.set(player.bundleID, blocked: false)
         // An empty reply means the app is open with nothing loaded
         subject.send(player.parse(reply) ?? PlayerSnapshot(bundleID: player.bundleID))
     }

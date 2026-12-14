@@ -13,6 +13,7 @@ struct VinylBloomPlayer: View {
     @EnvironmentObject var vm: NotchViewModel
     @ObservedObject var musicManager = MusicManager.shared
     @ObservedObject private var spotify = SpotifyStore.shared
+    @ObservedObject private var automation = AutomationAccess.shared
     let albumArtNamespace: Namespace.ID
 
     @Default(.musicControlSlots) private var slotConfig
@@ -86,7 +87,17 @@ struct VinylBloomPlayer: View {
     /// Opens the music app (never presses play).
     @ViewBuilder
     private var openMusicApp: some View {
-        if let app = musicApp, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleID) {
+        if accessBlocked, let app = musicApp {
+            Button { AutomationAccess.openSettings() } label: {
+                Label("Allow \(app.name) in Settings", systemImage: "lock.open")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(palette.primaryText)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .nitGlass(in: Capsule(), tint: nil, fallback: palette.surface)
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .help("Privacy & Security → Automation: turn \(app.name) off and on again under NitNotch")
+        } else if let app = musicApp, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleID) {
             Button {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             } label: {
@@ -128,7 +139,16 @@ struct VinylBloomPlayer: View {
         .padding(.top, 4)
     }
 
+    /// macOS stopped letting NitNotch read the chosen app (see AutomationAccess).
+    private var accessBlocked: Bool {
+        guard let app = musicApp, Defaults[.mediaController] != .nowPlaying else { return false }
+        return automation.blocked.contains(app.bundleID)
+    }
+
     private var subtitle: String {
+        if musicManager.songTitle.isEmpty, accessBlocked, let app = musicApp {
+            return "macOS is blocking NitNotch from \(app.name)."
+        }
         if musicManager.songTitle.isEmpty { return "Play a song and it shows up here." }
         let parts = [musicManager.artistName, musicManager.album].filter { !$0.isEmpty }
         return parts.joined(separator: " — ")
