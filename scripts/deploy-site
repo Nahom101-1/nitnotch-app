@@ -9,7 +9,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REPO="https://github.com/Nahom101-1/nitnotch-releases.git"
+# CI pushes over SSH with a deploy key (NITNOTCH_SITE_REPO); locally your GitHub login
+REPO="${NITNOTCH_SITE_REPO:-https://github.com/Nahom101-1/nitnotch-releases.git}"
 DOMAIN="nitnotch.nahom.no"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

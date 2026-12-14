@@ -1,10 +1,19 @@
 name: CI
 
-# Pull requests and on request only: macOS runners use a private repo's free Actions
-# minutes about ten times faster, and releases build on their own when tagged.
+# Pull requests, pushes to main and on request. A push to main that builds and passes
+# the tests also publishes the website (scripts/deploy-site); app releases stay manual.
+#
+# Secret: SITE_DEPLOY_KEY, the private half of a deploy key with write access to
+# Nahom101-1/nitnotch-releases (it serves the site from its gh-pages branch).
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
@@ -15,3 +24,28 @@ jobs:
         run: xcodebuild -project NitNotch.xcodeproj -scheme NitNotch -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Test
         run: xcodebuild test -project NitNotch.xcodeproj -scheme NitNotch -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
+
+  deploy-site:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-site
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the website
+        env:
+          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+          NITNOTCH_SITE_REPO: git@github.com:Nahom101-1/nitnotch-releases.git
+        run: |
+          if [ -z "$SITE_DEPLOY_KEY" ]; then
+            echo "::warning::SITE_DEPLOY_KEY isn't set, so the website wasn't published"; exit 0
+          fi
+          install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$SITE_DEPLOY_KEY" > "$RUNNER_TEMP/deploy_key"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git config --global user.name "NitNotch site"
+          git config --global user.email "site@users.noreply.github.com"
+          scripts/deploy-site
+          rm -f "$RUNNER_TEMP/deploy_key"
