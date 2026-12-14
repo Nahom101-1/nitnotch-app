@@ -379,6 +379,7 @@ struct ContentView: View {
 
     fileprivate func stateChanged(_ state: NotchState) {
         if state == .closed, isHovering { withAnimation { isHovering = false } }
+        if state == .closed { NitRuntime.shared.trimMemorySoon() }
         EscapeToClose.shared.set(active: state == .open, for: vm) { [weak vm] in
             guard let vm, !ShareCenter.shared.preventNotchClose else { return }
             vm.close()

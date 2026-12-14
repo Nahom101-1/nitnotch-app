@@ -39,16 +39,26 @@ struct SnowGlobe: View {
             let pointer = SnowPointer.shared.location
             Canvas { context, size in
                 for (depth, layer) in Self.layers.enumerated() {
-                    var layerContext = context
-                    if layer.blur > 0 { layerContext.addFilter(.blur(radius: layer.blur)) }
                     for index in 0..<layer.count {
                         let seed = Double(depth * 100 + index) + 1
                         var point = Self.flake(seed: seed, layer: layer, time: time, size: size)
                         point = Self.pushed(point, from: pointer, radius: layer.push)
                         let radius = FestiveRandom.value(seed * 7.9, in: layer.size)
-                        layerContext.fill(Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius,
-                                                                 width: radius * 2, height: radius * 2)),
-                                          with: .color(NitTheme.moon.opacity(layer.opacity)))
+                        // Near flakes are out of focus: a soft edge from a gradient, which is
+                        // far cheaper than blurring the layer offscreen every frame
+                        let outer = radius + layer.blur
+                        let disc = Path(ellipseIn: CGRect(x: point.x - outer, y: point.y - outer,
+                                                          width: outer * 2, height: outer * 2))
+                        let colour = NitTheme.moon.opacity(layer.opacity)
+                        if layer.blur > 0 {
+                            context.fill(disc, with: .radialGradient(
+                                Gradient(stops: [.init(color: colour, location: 0),
+                                                 .init(color: colour, location: max(radius - layer.blur, 0) / outer),
+                                                 .init(color: colour.opacity(0), location: 1)]),
+                                center: point, startRadius: 0, endRadius: outer))
+                        } else {
+                            context.fill(disc, with: .color(colour))
+                        }
                     }
                 }
                 // A few crystals, turning as they fall

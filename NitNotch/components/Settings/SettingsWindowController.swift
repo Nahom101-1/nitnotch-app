@@ -56,6 +56,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let window = self?.window, !window.isVisible else { return }
             window.contentView = nil
+            NitRuntime.shared.trimMemorySoon()
         }
     }
 }

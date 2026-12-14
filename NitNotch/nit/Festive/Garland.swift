@@ -16,22 +16,26 @@ struct Garland: View {
     var mood: Mood = .idle
     var colors: [Color] = NitTheme.festiveBulbs
     static let height: CGFloat = 18
+    @ObservedObject private var runtime = NitRuntime.shared
 
     var body: some View {
         let moving = NitMotion.allowsAmbientMotion
-        TimelineView(.animation(minimumInterval: NitTheme.glyphFrameInterval, paused: !moving)) { timeline in
+        TimelineView(.animation(minimumInterval: NitTheme.glyphFrameInterval,
+                                paused: !moving || runtime.isDisplayAsleep)) { timeline in
             let time = moving ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600) : 0
             Canvas { context, size in
                 let bulbs = Self.bulbs(in: size, time: time)
                 context.stroke(Self.wire(in: size, time: time), with: .color(Color(white: 0.16)), lineWidth: 0.9)
 
-                var bloom = context
-                bloom.addFilter(.blur(radius: 3.2))
+                // The bloom as a radial gradient: a blur filter would render the whole
+                // canvas offscreen on every frame
                 for (index, bulb) in bulbs.enumerated() {
                     let color = colors[index % max(colors.count, 1)]
                     let glow = brightness(index: index, time: time)
-                    bloom.fill(Path(ellipseIn: CGRect(x: bulb.x - 5, y: bulb.y - 3, width: 10, height: 11)),
-                               with: .color(color.opacity(0.6 * glow)))
+                    let centre = CGPoint(x: bulb.x, y: bulb.y + 2.5)
+                    context.fill(Path(ellipseIn: CGRect(x: centre.x - 7, y: centre.y - 7, width: 14, height: 14)),
+                                 with: .radialGradient(Gradient(colors: [color.opacity(0.6 * glow), color.opacity(0)]),
+                                                       center: centre, startRadius: 0, endRadius: 7))
                 }
                 for (index, bulb) in bulbs.enumerated() {
                     let color = colors[index % max(colors.count, 1)]
