@@ -1,0 +1,116 @@
+/* Christmas, from 1 December to 6 January (html[data-season="christmas"]). Snow, lights
+   and the sleigh move with transform and opacity only; reduced motion holds them still. */
+.festive-only { display: none; }
+[data-season="christmas"] .festive-only { display: revert; }
+[data-season="christmas"] .season-off { display: none; }
+
+/* The carols' covers and the colours the player takes from them */
+[data-theme="jingle"] {
+  --cover-image: url("img/demo-covers/jingle.webp");
+  --screen-top: #2a0f17; --screen-low: #7a2131; --ribbon: #a83a46; --rim: #e2a25a;
+  --track-progress: #ffd27a; --transport: #b3263c;
+  --selector-paper: #e6c3bf; --stage-light: #7a2131;
+}
+[data-theme="holly"] {
+  --cover-image: url("img/demo-covers/holly.webp");
+  --screen-top: #0d2118; --screen-low: #1f5136; --ribbon: #2f7a4f; --rim: #ff8fa6;
+  --track-progress: #ff8fa6; --transport: #2f7a4f;
+  --selector-paper: #b9d3bf; --stage-light: #1f5136;
+}
+[data-theme="fir"] {
+  --cover-image: url("img/demo-covers/fir.webp");
+  --screen-top: #0b1228; --screen-low: #23366b; --ribbon: #2f4d8f; --rim: #ffd27a;
+  --track-progress: #ffd27a; --transport: #2f4d8f;
+  --selector-paper: #bfc8e2; --stage-light: #23366b;
+}
+
+/* Snow on the screens */
+.festive-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.festive-snow i {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: var(--size);
+  height: 100%;
+  translate: 0 -100%;
+}
+.festive-snow i::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: var(--size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  opacity: .75;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .festive-snow i { animation: snow-fall var(--fall) linear var(--delay) infinite; }
+  .festive-snow i::after { animation: snow-sway 3.2s ease-in-out var(--delay) infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festive-snow i { translate: 0 calc(-100% + (var(--size) * 9)); }
+}
+@keyframes snow-fall { to { translate: 0 6%; } }
+@keyframes snow-sway { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
+
+/* Snow hanging from the notch's edge, as in the app */
+.festive-cap {
+  position: absolute;
+  inset: 100% 6% auto;
+  z-index: 3;
+  width: 88%;
+  height: 7px;
+  margin-top: -1px;
+  fill: #f5e9da;
+  pointer-events: none;
+}
+.camera .festive-cap { transition: opacity 160ms ease-out; }
+.demo[data-open="true"] .camera .festive-cap { opacity: 0; }
+
+/* Lights along the top of the hero */
+[data-season="christmas"] .hero { position: relative; }
+[data-season="christmas"] .hero::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 16px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 9px, #ff4f7b 0 3px, #ff4f7b55 4px, transparent 8px) 0 0 / 96px 16px repeat-x,
+    radial-gradient(circle at 50% 9px, #5fd38d 0 3px, #5fd38d55 4px, transparent 8px) 24px 0 / 96px 16px repeat-x,
+    radial-gradient(circle at 50% 9px, #ff7a45 0 3px, #ff7a4555 4px, transparent 8px) 48px 0 / 96px 16px repeat-x,
+    radial-gradient(circle at 50% 9px, #6fa8ff 0 3px, #6fa8ff55 4px, transparent 8px) 72px 0 / 96px 16px repeat-x;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-season="christmas"] .hero::after { animation: lights-twinkle 2.4s steps(2) infinite; }
+}
+@keyframes lights-twinkle { 50% { opacity: .55; } }
+
+/* Santa crosses the screen every 24 seconds */
+.festive-sleigh {
+  position: absolute;
+  z-index: 4;
+  top: 24%;
+  left: 0;
+  font-size: clamp(13px, 2.6cqi, 22px);
+  white-space: nowrap;
+  translate: 110cqi 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .festive-sleigh { animation: sleigh-cross 24s linear 3s infinite; }
+  .festive-sleigh span { display: inline-block; animation: sleigh-bob .9s ease-in-out infinite alternate; }
+}
+@keyframes sleigh-cross {
+  0% { translate: 110cqi 0; }
+  20% { translate: -40cqi 0; }
+  100% { translate: -40cqi 0; }
+}
+@keyframes sleigh-bob { from { transform: translateY(-3px); } to { transform: translateY(3px); } }

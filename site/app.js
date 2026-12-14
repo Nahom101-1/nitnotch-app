@@ -86,6 +86,61 @@ const tracks = [
     cues: [[1.1, "I’m here knocking at your door"], [5.76, "It’s two in the morning"], [15.18, "So let’s go out and raise some hell"]],
   },
 ];
+// Carols from 1 December to 6 January (see Music credits). Jingle Bells is mastered about
+// 10 dB louder than the choir, so it plays quieter.
+const festive = document.documentElement.dataset.season === "christmas";
+if (festive) {
+  tracks.splice(0, tracks.length,
+    {
+      key: "jingle",
+      file: "jingle-bells.mp3",
+      source: "https://commons.wikimedia.org/wiki/File:Jingle_Bells_(ISRC_USUAN1100187).mp3",
+      title: "Jingle Bells",
+      artist: "Kevin MacLeod",
+      duration: 22,
+      volume: .35,
+      cues: [],
+    },
+    {
+      key: "holly",
+      file: "deck-the-halls.mp3",
+      source: "https://commons.wikimedia.org/wiki/File:Deck_the_Halls_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3",
+      title: "Deck the Halls",
+      artist: "The Singing Sergeants",
+      duration: 22,
+      cues: [[0.3, "Deck the halls with boughs of holly"], [4.6, "’Tis the season to be jolly"], [8.9, "Don we now our gay apparel"], [13.1, "Troll the ancient Yuletide carol"]],
+    },
+    {
+      key: "fir",
+      file: "o-christmas-tree.mp3",
+      source: "https://commons.wikimedia.org/wiki/File:O_Tannenbaum_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3",
+      title: "O Christmas Tree",
+      artist: "The Singing Sergeants",
+      duration: 22,
+      cues: [],
+    },
+  );
+  const [first] = tracks;
+  trackButtons.forEach((button, index) => {
+    const { key, title: name, artist } = tracks[index];
+    button.dataset.track = key;
+    button.setAttribute("aria-label", name);
+    button.querySelector("img").src = `img/demo-covers/${key}.webp`;
+    button.querySelector("strong").textContent = name;
+    button.querySelector("small").textContent = artist;
+  });
+  for (const element of [display, sleeve, displayExamples, edgePlayer]) element.dataset.theme = first.key;
+  for (const element of [title, peekTitle]) element.textContent = first.title;
+  for (const element of [playerArtist, peekArtist]) element.textContent = first.artist;
+  for (const preview of previewTracks) {
+    preview.title.textContent = first.title;
+    preview.artist.textContent = first.artist;
+  }
+  audio.src = `audio/${first.file}`;
+  audio.volume = first.volume ?? 1;
+  trackLink.href = first.source;
+  lyricsToggle.disabled = first.cues.length === 0;
+}
 let trackIndex = 0;
 let queuedSeek;
 let playbackRequest = 0;
@@ -304,6 +359,7 @@ function selectTrack(index, { autoplay = !audio.paused && !audio.ended } = {}) {
   const { key, file, title: trackTitle, artist, cues, source } = tracks[index];
   trackLink.href = source;
   audio.src = `audio/${file}`;
+  audio.volume = tracks[index].volume ?? 1;
   display.dataset.theme = key;
   sleeve.dataset.theme = key;
   displayExamples.dataset.theme = key;
@@ -859,6 +915,7 @@ const pingCopy = {
   terminal: { status: "ok", badge: "Done", title: "Finished in 42 s", detail: "npm test" },
   ci: { status: "fail", badge: "Failed", title: "CI failed", detail: "web · main · Tests" },
   codex: { status: "ok", badge: "Done", title: "Codex is done", detail: "site" },
+  christmas: { status: "info", badge: "🎄", title: "Merry Christmas", detail: "from NitNotch" },
 };
 
 function showPing(root, key) {
@@ -873,6 +930,7 @@ function showPing(root, key) {
 // Hero: the closed notch takes one alert at a time, shrinking back between them as the
 // app's attention queue does.
 const heroPings = ["music", "claude", "terminal", "ci", "codex"];
+if (festive) heroPings.splice(1, 0, "christmas");
 const heroPing = camera.querySelector(".notch-ping");
 let heroPingIndex = -1;
 let heroPingTimer;
@@ -1001,3 +1059,25 @@ if ("IntersectionObserver" in window) {
 document.addEventListener("visibilitychange", runAlerts);
 reducedMedia.addEventListener("change", runAlerts);
 renderAlertStep(reducedMedia.matches ? 3 : 0);
+
+// Christmas: snow on the screens, a snow cap on the notches and, in the hero, a sleigh
+if (festive) {
+  for (const screen of document.querySelectorAll(".hero .screen, .alerts-screen")) {
+    const snow = document.createElement("div");
+    snow.className = "festive-snow";
+    snow.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < 18; index++) {
+      const flake = document.createElement("i");
+      flake.style.setProperty("--x", `${(index * 37 + 11) % 100}%`);
+      flake.style.setProperty("--size", `${2 + (index * 7) % 4}px`);
+      flake.style.setProperty("--fall", `${7 + (index * 5) % 6}s`);
+      flake.style.setProperty("--delay", `${-((index * 1.7) % 9)}s`);
+      snow.append(flake);
+    }
+    screen.append(snow);
+  }
+  const cap = '<svg class="festive-cap" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100Q100 2.4 97 2.4H90.2Q90.2 5.6 88 5.6T85.8 2.4H73.2Q73.2 7.2 71 7.2T68.8 2.4H57.2Q57.2 5.8 55 5.8T52.8 2.4H36.2Q36.2 6.6 34 6.6T31.8 2.4H16.2Q16.2 5 14 5T11.8 2.4H3Q0 2.4 0 0Z"/></svg>';
+  camera.insertAdjacentHTML("beforeend", cap);
+  document.querySelector(".hero .screen").insertAdjacentHTML("beforeend",
+    '<div class="festive-sleigh" aria-hidden="true"><span>🦌🦌🛷🎅</span></div>');
+}
