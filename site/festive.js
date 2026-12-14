@@ -337,7 +337,7 @@
   }
 
   const countdown = christmasCountdown();
-  const treeMarkup = document.querySelector(".xmas-tree").outerHTML;
+  const treeMarkup = document.querySelector("#xmas-tree").innerHTML;
 
   // Hero: a winter night around the MacBook
   const hero = document.querySelector(".hero");
@@ -372,53 +372,25 @@
   };
   new ResizeObserver(placeShowcase).observe(showcase);
 
-  // Christmas strip: the same moments as the app, on demand
-  const strip = document.querySelector(".xmas-stage");
-  const stripScene = new SnowGlobe(strip, strip.querySelector(".winter-snow"), { density: 1.3 });
-  const stripFlight = strip.querySelector(".winter-flight");
-  strip.querySelector(".xmas-count").textContent = countdown.wing;
-  notchGarland(strip.querySelector(".garland--notch"), { per: 5, sag: 8, size: 6.5 });
-  const gift = strip.querySelector(".xmas-gift");
-  let peekTimer;
-  let giftTimer;
+  // Tray, meetings and focus: snow in the room, lights along the top, a drift at the
+  // bottom with a snowman keeping an eye on the clips
+  const extras = document.querySelector(".extras");
+  extras.insertAdjacentHTML("afterbegin", `<div class="winter-sky winter-sky--extras" aria-hidden="true"><canvas class="winter-snow"></canvas></div>`);
+  extras.insertAdjacentHTML("beforeend", `<div class="garland garland--extras" aria-hidden="true"></div>
+    <div class="extras-drift" aria-hidden="true">
+      <svg class="snowman" viewBox="0 0 60 78"><ellipse cx="30" cy="60" rx="20" ry="17" fill="#f5e9da"/><ellipse cx="30" cy="33" rx="14" ry="13" fill="#fbf4ea"/>
+        <path d="M14 25h32l-3 5H17z" fill="#ff4f7b"/><path d="M19 25q11-18 22 0z" fill="#ff4f7b"/><circle cx="41" cy="12" r="3.4" fill="#fff"/>
+        <circle cx="25" cy="30" r="1.6" fill="#17151d"/><circle cx="35" cy="30" r="1.6" fill="#17151d"/><path d="M30 34l9 2-9 2z" fill="#ff7a45"/>
+        <path d="M20 41q10 6 20 0" stroke="#5fd38d" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M36 43l4 10" stroke="#5fd38d" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="30" cy="55" r="1.7" fill="#17151d"/><circle cx="30" cy="63" r="1.7" fill="#17151d"/></svg></div>`);
+  new SnowGlobe(extras, extras.querySelector(".winter-snow"), { density: .7 });
+  const extrasGarland = extras.querySelector(".garland--extras");
+  new ResizeObserver(() => {
+    const width = extrasGarland.clientWidth;
+    hangGarland(extrasGarland, { swags: Math.max(2, Math.round(width / 260)), sag: width < 620 ? 16 : 24, per: width < 620 ? 3 : 5, size: width < 620 ? 7 : 9 });
+  }).observe(extrasGarland);
 
-  function openPresent() {
-    if (strip.dataset.gift) return;
-    clearTimeout(peekTimer);
-    clearTimeout(giftTimer);
-    if (reduced.matches) {
-      strip.dataset.gift = "open";
-      strip.dataset.peek = "";
-    } else {
-      strip.dataset.gift = "wobble";
-      giftTimer = setTimeout(() => {
-        strip.dataset.gift = "open";
-        const giftBounds = gift.getBoundingClientRect();
-        const stage = strip.getBoundingClientRect();
-        stripScene.confetti(giftBounds.left - stage.left + giftBounds.width / 2, giftBounds.top - stage.top + giftBounds.height * .3);
-        strip.dataset.peek = "";
-      }, 620);
-    }
-    peekTimer = setTimeout(() => delete strip.dataset.peek, 5200);
-    giftTimer = setTimeout(() => delete strip.dataset.gift, 7000);
-  }
-
-  for (const button of document.querySelectorAll("[data-xmas]")) {
-    button.addEventListener("click", () => {
-      const action = button.dataset.xmas;
-      if (action === "snow") stripScene.burst();
-      else if (action === "sleigh") fly(stripScene, stripFlight, { top: .5, arc: .26, duration: 5200 });
-      else openPresent();
-    });
-  }
-
-  // Santa crosses the hero now and then, and the strip's sky once when it comes into view
+  // Santa crosses the hero now and then
   setTimeout(() => fly(heroScene, heroFlight), 2400);
   setInterval(() => fly(heroScene, heroFlight), 22000);
-  let stripVisited = false;
-  new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting || stripVisited) return;
-    stripVisited = true;
-    setTimeout(() => fly(stripScene, stripFlight, { top: .5, arc: .26, duration: 5200 }), 900);
-  }, { threshold: .5 }).observe(strip);
 })();

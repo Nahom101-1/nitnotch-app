@@ -5,7 +5,6 @@
 [data-season="christmas"] .festive-only { display: revert; }
 [data-season="christmas"] .season-off { display: none; }
 [data-status="festive"] { --ping: #ffd27a; }
-#christmas { scroll-margin-top: 84px; }
 
 /* The carols' covers and the colours the player takes from them */
 [data-theme="jingle"] {
@@ -217,194 +216,50 @@
 [data-season="christmas"] .selector-preview { position: relative; }
 .garland--showcase { height: 20px; }
 
-/* ---------- Christmas in your notch ---------- */
-.xmas { display: none; }
-[data-season="christmas"] .xmas {
-  display: grid;
-  gap: clamp(22px, 4vw, 56px);
-  align-items: center;
-  margin-top: var(--section);
-}
-@media (min-width: 981px) {
-  [data-season="christmas"] .xmas { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
-}
-.xmas-copy > p { margin-top: 14px; color: var(--muted); max-width: 44ch; }
-.xmas-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: clamp(18px, 2.4vw, 28px); }
-.xmas-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px 0 13px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-  color: var(--ink);
-  font: 500 var(--small)/1 var(--display);
-  cursor: pointer;
-}
-.xmas-button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-.xmas-button svg { flex: none; color: #c8244f; }
-[data-season="christmas"] .xmas-button:active { transform: scale(.97); }
-@media (prefers-color-scheme: dark) { .xmas-button svg { color: #ffd27a; } }
-
-.xmas-stage {
-  --notch-row: clamp(22px, 2vw, 26px);
-  position: relative;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 14px;
-  background:
-    radial-gradient(ellipse 60% 50% at 80% 12%, #2c4277, transparent 70%),
-    linear-gradient(#070b1a, #111b3c 55%, #1f2d5c);
-  box-shadow: inset 0 0 0 1px #ffffff1a;
-}
-.xmas-stage::before, .xmas-stage::after {
-  /* snowbanks */
+/* ---------- Tray, meetings and focus: the same winter night ---------- */
+[data-season="christmas"] .extras { position: relative; overflow: hidden; isolation: isolate; }
+[data-season="christmas"] .extras > :not(.winter-sky, .garland, .extras-drift) { position: relative; z-index: 1; }
+.winter-sky--extras { z-index: 0; border-radius: inherit; }
+.garland--extras { inset: 0 0 auto; height: 52px; z-index: 2; }
+[data-season="christmas"] .extras h2 { padding-top: clamp(14px, 2vw, 26px); }
+/* Snow resting on the clip stage and on each clip */
+[data-season="christmas"] :is(.extras-stage, .extras .utility-edge) { overflow: visible; }
+[data-season="christmas"] :is(.extras-stage, .extras .utility-edge)::before {
   content: "";
-  position: absolute;
-  z-index: 2;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 18%, #fdfeff, #e3eaf7 48%, #b8c6e2 80%);
-  box-shadow: inset 0 3px 6px #fff;
-}
-.xmas-stage::before { left: -14%; bottom: -17%; width: 72%; height: 38%; }
-.xmas-stage::after { right: -16%; bottom: -22%; width: 82%; height: 44%; }
-.xmas-stage .winter-moon { top: 13%; right: 9%; width: clamp(46px, 6vw, 78px); z-index: 0; }
-.xmas-stage .winter-flight { z-index: 1; }
-.xmas-stage .winter-snow { z-index: 5; position: absolute; inset: 0; width: 100%; height: 100%; }
-.xmas-pines { position: absolute; z-index: 3; left: 0; right: 0; bottom: 6%; width: 100%; height: 34%; }
-
-.xmas-notch-wrap {
-  position: absolute;
-  z-index: 6;
-  top: 0;
-  left: 50%;
-  width: 24%;
-  height: var(--notch-row);
-  translate: -50% 0;
-  font-size: clamp(8px, .8vw, 10px);
-}
-.xmas-stage[data-peek] .xmas-notch-wrap { width: 54%; height: calc(var(--notch-row) + 3.2em + 6px); }
-.xmas-notch.display-hardware {
-  --shoulder: 6px;
-  --round: 12px;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  left: 0;
-  top: 0;
-  transform: none;
-  color: #fff;
-}
-.xmas-notch::after {
-  content: "";
-  position: absolute;
-  top: calc(var(--notch-row) / 2);
-  left: 50%;
-  width: 6px;
-  height: 6px;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 34%, #677e9f, #151522 56%);
-  border: 1px solid #444153;
-}
-.xmas-notch .xmas-wing { opacity: 1; }
-.xmas-notch .xmas-tree { left: .9em; }
-.xmas-notch .ping-row {
-  position: absolute;
-  inset: var(--notch-row) .8em 0;
-  display: flex;
-  justify-content: center;
-  align-items: baseline;
-  gap: .7em;
-  padding-top: .5em;
-  white-space: nowrap;
-  opacity: 0;
-}
-.xmas-stage[data-peek] .ping-row { opacity: 1; }
-.xmas-notch .ping-title { color: #ffd27a; font: italic 400 1.6em/1.1 Instrument, Georgia, serif; }
-.xmas-notch .ping-detail { color: #ffffff73; font: 400 1em/1.1 NitMono, ui-monospace, monospace; }
-.xmas-notch-wrap .garland--notch { top: calc(100% - 1px); left: 6%; right: 6%; height: 20px; }
-
-.xmas-gift {
   position: absolute;
   z-index: 4;
-  left: 50%;
-  bottom: 7%;
-  width: clamp(54px, 9%, 84px);
-  aspect-ratio: 1;
-  translate: -50% 0;
-}
-.gift-box {
-  position: absolute;
-  inset: 34% 7% 0;
-  border-radius: 4px;
+  inset: -6px 6px auto;
+  height: 11px;
+  pointer-events: none;
+  border-radius: 10px 10px 4px 4px;
   background:
-    linear-gradient(90deg, transparent 43%, #ffd27a 43% 57%, transparent 57%),
-    linear-gradient(#ff5d86, #c8244f);
-  box-shadow: inset 0 -8px 12px #0003, 0 6px 14px #0b102466;
+    radial-gradient(ellipse 22px 7px at 12% 100%, #f5e9da 60%, transparent 62%),
+    radial-gradient(ellipse 30px 8px at 38% 100%, #fbf4ea 60%, transparent 62%),
+    radial-gradient(ellipse 26px 7px at 66% 100%, #f5e9da 60%, transparent 62%),
+    radial-gradient(ellipse 20px 6px at 90% 100%, #fbf4ea 60%, transparent 62%),
+    linear-gradient(#fbf4ea, #e9dfd2) 0 100% / 100% 5px no-repeat;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / .35));
 }
-.gift-lid {
+.extras-drift {
   position: absolute;
-  inset: 22% 0 auto;
-  height: 16%;
-  border-radius: 4px;
+  z-index: 2;
+  inset: auto 0 0;
+  height: 46px;
+  pointer-events: none;
   background:
-    linear-gradient(90deg, transparent 43%, #ffe19a 43% 57%, transparent 57%),
-    linear-gradient(#ff7397, #e0386a);
-  box-shadow: 0 3px 4px #0003;
-  transform-origin: 15% 100%;
+    radial-gradient(ellipse 34% 60px at 18% 100%, rgb(245 233 218 / .16), transparent 70%),
+    radial-gradient(ellipse 40% 70px at 72% 100%, rgb(245 233 218 / .2), transparent 70%);
 }
-.gift-lid b, .gift-lid b::after {
-  /* the bow */
+.snowman {
   position: absolute;
-  bottom: 88%;
-  left: 50%;
-  width: 34%;
-  height: 120%;
-  border: 3px solid #ffd27a;
-  border-radius: 60% 60% 10% 60%;
-  translate: -96% 0;
-  rotate: -18deg;
+  right: clamp(14px, 3vw, 40px);
+  bottom: 4px;
+  width: clamp(34px, 3.6vw, 52px);
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / .4));
+  transform-origin: 50% 100%;
 }
-.gift-lid b::after { content: ""; bottom: -6%; left: 108%; width: 100%; height: 100%; translate: 0; rotate: 112deg; border-width: 3px; }
-.gift-glow {
-  position: absolute;
-  left: 50%;
-  top: 30%;
-  width: 260%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 222 150 / .75), rgb(255 210 122 / .2) 45%, transparent);
-  opacity: 0;
-  scale: .3;
-}
-.xmas-stage[data-gift="open"] .gift-glow { opacity: 1; scale: 1; }
-.xmas-stage[data-gift="open"] .gift-lid { transform: translate(-34%, -150%) rotate(-28deg); }
 @media (prefers-reduced-motion: no-preference) {
-  .xmas-notch-wrap {
-    transition: width var(--native-morph-time) var(--native-morph-spring),
-      height var(--native-morph-time) var(--native-morph-spring);
-  }
-  .xmas-notch .ping-row { transition: opacity 160ms ease-out; }
-  .xmas-stage[data-peek] .ping-row { transition-delay: var(--native-text-delay); }
-  .gift-lid { transition: transform var(--native-open-time) var(--native-open-spring); }
-  .gift-glow { transition: opacity 600ms ease-out, scale var(--native-open-time) var(--native-open-spring); }
-  .xmas-stage[data-gift="wobble"] .xmas-gift { animation: gift-wobble 620ms ease-in-out; }
-  .xmas-gift { transform-origin: 50% 100%; }
+  .snowman { animation: snowman-sway 3.6s ease-in-out infinite alternate; }
 }
-@keyframes gift-wobble {
-  20% { rotate: -7deg; }
-  40% { rotate: 6deg; }
-  60% { rotate: -4deg; }
-  80% { rotate: 3deg; }
-}
-@media (max-width: 620px) {
-  .xmas-stage { aspect-ratio: 4 / 4; }
-  .xmas-notch-wrap { width: 36%; }
-  .xmas-stage[data-peek] .xmas-notch-wrap { width: 86%; }
-}
+@keyframes snowman-sway { from { rotate: -3deg; } to { rotate: 3deg; } }
+@media (max-width: 620px) { .snowman { display: none; } }
