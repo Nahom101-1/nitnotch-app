@@ -372,16 +372,11 @@
   new ResizeObserver(placeShowcase).observe(showcase);
 
   // Tray, meetings and focus: snow in the room, lights along the top, a drift at the
-  // bottom with a snowman keeping an eye on the clips
+  // bottom
   const extras = document.querySelector(".extras");
   extras.insertAdjacentHTML("afterbegin", `<div class="winter-sky winter-sky--extras" aria-hidden="true"><canvas class="winter-snow"></canvas></div>`);
   extras.insertAdjacentHTML("beforeend", `<div class="garland garland--extras" aria-hidden="true"></div>
-    <div class="extras-drift" aria-hidden="true">
-      <svg class="snowman" viewBox="0 0 60 78"><ellipse cx="30" cy="60" rx="20" ry="17" fill="#f5e9da"/><ellipse cx="30" cy="33" rx="14" ry="13" fill="#fbf4ea"/>
-        <path d="M14 25h32l-3 5H17z" fill="#ff4f7b"/><path d="M19 25q11-18 22 0z" fill="#ff4f7b"/><circle cx="41" cy="12" r="3.4" fill="#fff"/>
-        <circle cx="25" cy="30" r="1.6" fill="#17151d"/><circle cx="35" cy="30" r="1.6" fill="#17151d"/><path d="M30 34l9 2-9 2z" fill="#ff7a45"/>
-        <path d="M20 41q10 6 20 0" stroke="#5fd38d" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M36 43l4 10" stroke="#5fd38d" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="30" cy="55" r="1.7" fill="#17151d"/><circle cx="30" cy="63" r="1.7" fill="#17151d"/></svg></div>`);
+    <div class="extras-drift" aria-hidden="true"></div>`);
   new SnowGlobe(extras, extras.querySelector(".winter-snow"), { density: .7 });
   const extrasGarland = extras.querySelector(".garland--extras");
   new ResizeObserver(() => {

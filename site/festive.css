@@ -213,24 +213,6 @@
 .winter-sky--extras { z-index: 0; border-radius: inherit; }
 .garland--extras { inset: 0 0 auto; height: 52px; z-index: 2; }
 [data-season="christmas"] .extras h2 { padding-top: clamp(14px, 2vw, 26px); }
-/* Snow resting on the clip stage and on each clip */
-[data-season="christmas"] :is(.extras-stage, .extras .utility-edge) { overflow: visible; }
-[data-season="christmas"] :is(.extras-stage, .extras .utility-edge)::before {
-  content: "";
-  position: absolute;
-  z-index: 4;
-  inset: -6px 6px auto;
-  height: 11px;
-  pointer-events: none;
-  border-radius: 10px 10px 4px 4px;
-  background:
-    radial-gradient(ellipse 22px 7px at 12% 100%, #f5e9da 60%, transparent 62%),
-    radial-gradient(ellipse 30px 8px at 38% 100%, #fbf4ea 60%, transparent 62%),
-    radial-gradient(ellipse 26px 7px at 66% 100%, #f5e9da 60%, transparent 62%),
-    radial-gradient(ellipse 20px 6px at 90% 100%, #fbf4ea 60%, transparent 62%),
-    linear-gradient(#fbf4ea, #e9dfd2) 0 100% / 100% 5px no-repeat;
-  filter: drop-shadow(0 2px 2px rgb(0 0 0 / .35));
-}
 .extras-drift {
   position: absolute;
   z-index: 2;
@@ -241,16 +223,3 @@
     radial-gradient(ellipse 34% 60px at 18% 100%, rgb(245 233 218 / .16), transparent 70%),
     radial-gradient(ellipse 40% 70px at 72% 100%, rgb(245 233 218 / .2), transparent 70%);
 }
-.snowman {
-  position: absolute;
-  right: clamp(14px, 3vw, 40px);
-  bottom: 4px;
-  width: clamp(34px, 3.6vw, 52px);
-  filter: drop-shadow(0 4px 10px rgb(0 0 0 / .4));
-  transform-origin: 50% 100%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .snowman { animation: snowman-sway 3.6s ease-in-out infinite alternate; }
-}
-@keyframes snowman-sway { from { rotate: -3deg; } to { rotate: 3deg; } }
-@media (max-width: 620px) { .snowman { display: none; } }

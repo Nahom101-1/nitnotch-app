@@ -148,38 +148,41 @@
 .display-examples[data-playing] .display-hardware :is(.compact-cover,.compact-meter) { opacity: 1; }
 .display-hardware .compact-meter { height: calc(var(--notch-row) * .56); gap: 2px; }
 .display-hardware .compact-meter i { width: 1.5px; }
+/* Hovered, the closed notch shows the app's PeekRow: the cover and pulse bars stay in
+   the camera row, and below them the title (serif), the artist (mono) and a 2 pt line
+   for where the song is */
 .display-screen:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) .display-hardware {
-  --shoulder: 8px;
-  --round: 13px;
-  width: 56%;
-  height: 72px;
+  --round: 11px;
+  width: calc(var(--hardware-width) + 15%);
+  height: calc(var(--notch-row) + max(24px, calc(var(--notch-row) * 1.1)));
 }
 .display-screen--cutout:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) .display-hardware {
-  width: 52%;
   border-radius: 15px;
 }
 .display-screen:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) :is(.compact-cover,.compact-meter) {
-  opacity: 0;
+  opacity: 1;
 }
 .display-playing.showcase-player {
   position: absolute;
-  inset: 0;
-  padding: calc(var(--notch-row) + 4px) 13px 8px;
-  gap: 8px;
-  border-radius: inherit;
+  inset: var(--notch-row) 12px 0;
+  display: grid;
+  grid-template-columns: none;
+  align-content: center;
+  gap: 5px;
+  padding: 0 0 4px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   clip-path: none;
   opacity: 0;
-  transform: translateY(4px);
   pointer-events: none;
 }
-.display-screen:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) .display-playing {
-  opacity: 1;
-  transform: none;
-}
-.display-playing .showcase-art { width: 30px; }
-.display-playing .showcase-title { font-size: 1.03rem; }
-.display-playing .showcase-artist { font-size: .6875rem; }
-.display-playing .showcase-wave { height: 9px; margin-top: 4px; }
+.display-screen:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) .display-playing { opacity: 1; }
+.display-playing .peek-track { font-size: 10px; }
+.display-playing .showcase-title { font: italic 400 14px/1 Instrument, Georgia, serif; color: #fbf5f8; }
+.display-playing .showcase-artist { margin: 0; color: #ffffff73; font: 400 10px/1 NitMono, ui-monospace, monospace; }
+.display-playing .peek-progress { height: 2px; }
+.display-playing .peek-progress i { transform: scaleX(.38); }
 .display-preview { z-index: 3; }
 
 
@@ -193,7 +196,7 @@
     transition-timing-function: var(--native-open-spring);
     transition-duration: var(--native-open-time);
   }
-  .display-playing.showcase-player { transition: opacity 140ms ease-out, transform 140ms ease-out; }
+  .display-playing.showcase-player { transition: opacity 140ms ease-out; }
   .display-screen:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) .display-playing {
     transition-delay: var(--native-text-delay);
   }
