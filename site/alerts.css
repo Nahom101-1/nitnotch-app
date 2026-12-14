@@ -58,7 +58,7 @@
   pointer-events: none;
 }
 .demo[data-open="false"][data-ping]:not([data-ping="music"]) {
-  --notch-compact: max(var(--notch-hardware), 58%);
+  --notch-compact: max(var(--notch-hardware), 68%);
   --notch-closed-height: calc(var(--notch-row) + var(--notch-peek));
 }
 .demo[data-open="false"][data-ping="music"] {
@@ -83,7 +83,7 @@
 
 @media (max-width: 620px) {
   .demo { --notch-peek: 26px; }
-  .demo[data-open="false"][data-ping]:not([data-ping="music"]) { --notch-compact: 86%; }
+  .demo[data-open="false"][data-ping]:not([data-ping="music"]) { --notch-compact: 98%; }
 }
 
 /* Claude Code, Codex and terminal */
