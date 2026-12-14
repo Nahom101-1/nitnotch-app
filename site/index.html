@@ -71,7 +71,6 @@
                     </div>
                     <div>
                       <a href="#utility-timer" aria-label="See the focus timer demo" title="Focus timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 10v4m-2-11h4"/></svg></a>
-                      <a href="#utility-selfies" aria-label="See the lyric selfie demo" title="Lyric Selfies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1-2h6l1 2h4v11H4z"/><circle cx="12" cy="13.5" r="3"/></svg></a>
                       <a href="#help" aria-label="Open NitNotch help" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.6 2.6 2 .9 2.4-1.2 2 3.5-2 1.6v2.2l2 1.7-2 3.5-2.4-1.2-2 .9-.6 2.5h-4l-.6-2.5-2-.9L5 18.8l-2-3.5 2-1.7v-2.2l-2-1.6 2-3.5 2.4 1.2 2-.9z"/><circle cx="12" cy="11.5" r="2.5"/></svg></a>
                     </div>
                   </div>
@@ -223,23 +222,12 @@
         <button type="button" aria-pressed="true">Tray</button>
         <button type="button" aria-pressed="false">Meetings</button>
         <button type="button" aria-pressed="false">Focus</button>
-        <button type="button" aria-pressed="false">Selfies</button>
       </div>
       <div class="extras-flow" data-reveal>
         <div class="extras-items" id="tool-examples">
           <article class="utility" id="utility-tray" data-utility="tray">
             <h3>Clipboard and Tray</h3>
             <p>What you copy, new screenshots and downloads, and files you drop on the notch. Drag them into any app.</p>
-            <div class="tray-card" data-theme="velvet" tabindex="-1" aria-label="Saved lyric card" role="group" hidden>
-              <div class="selfie-print">
-                <img src="img/real/selfie-portrait.webp" alt="" width="768" height="576" loading="lazy">
-                <span class="selfie-sleeve" aria-hidden="true"></span>
-                <blockquote></blockquote>
-              </div>
-              <span class="tray-label">Lyric Selfie</span>
-              <small class="tray-track"></small>
-              <span class="tray-age" aria-hidden="true">Now</span>
-            </div>
             <figure class="utility-edge native-clip">
               <img src="media/native-tray.webp" width="1240" height="492" alt="NitNotch Tray opens to a saved selfie, a link and two clipboard items" loading="lazy">
               <video data-src="media/native-tray.mp4" poster="media/native-tray.webp" width="1240" height="492" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
@@ -272,24 +260,6 @@
               <figcaption class="clip-cue" hidden>
                 <span class="clip-progress" aria-hidden="true"><i></i></span>
                 <button class="clip-button" type="button" aria-label="Play Focus timer clip"><i class="clip-symbol" aria-hidden="true"></i></button>
-
-              </figcaption>
-            </figure>
-          </article>
-          <article class="utility" id="utility-selfies" data-utility="selfies">
-            <h3>Lyric Selfies</h3>
-            <p>Save the current lyric with a photo.</p>
-            <button type="button" class="save-lyric enhanced" title="Save the current lyric with the sample portrait">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1-2h6l1 2h4v11H4z"/><circle cx="12" cy="13.5" r="3"/></svg>
-              Save lyric
-            </button>
-            <span class="save-result" role="status"></span>
-            <figure class="utility-edge native-clip">
-              <img src="media/native-selfie.webp" width="1240" height="492" alt="Lyric selfie with a sample portrait and the lyric So the city could hear us sing" loading="lazy">
-              <video data-src="media/native-selfie.mp4" poster="media/native-selfie.webp" width="1240" height="492" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
-              <figcaption class="clip-cue" hidden>
-                <span class="clip-progress" aria-hidden="true"><i></i></span>
-                <button class="clip-button" type="button" aria-label="Play Lyric Selfies clip"><i class="clip-symbol" aria-hidden="true"></i></button>
 
               </figcaption>
             </figure>

@@ -461,28 +461,6 @@
   margin-left: 0;
 }
 
-.save-lyric {
-  align-self: start;
-  justify-self: start;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--room-line);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--room-light);
-  font-size: var(--small);
-  cursor: pointer;
-}
-.save-lyric svg { margin-right: 4px; vertical-align: -.19em; }
-.save-lyric:hover:not(:disabled) { border-color: var(--room-accent); }
-.save-lyric:disabled { opacity: .62; cursor: default; }
-.save-result { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.tray-card {
-  transform-origin: top left;
-  --ring: 2px solid var(--track-progress);
-}
-.tray-card[hidden] { display: none; }
-
 .display-preview {
   position: absolute;
   inset: auto 0 0 auto;
@@ -505,13 +483,6 @@
 }
 .display-preview:is(:hover, :focus-visible, [aria-pressed="true"]) svg { background: #1b1327; }
 .display-preview:focus-visible { outline-offset: -2px; }
-@media (min-width: 920px) {
-  .extras[data-scroll-active] .utility:is([data-utility="selfies"],[data-utility="tray"]) { row-gap: 7px; }
-  .extras[data-scroll-active] .utility:is([data-utility="selfies"],[data-utility="tray"]) p { margin-top: 0; }
-}
-@media (max-width: 919px) {
-  .save-lyric, .tray-card { grid-column: 1 / -1; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .hero-display {
     transition: --screen-top 300ms ease-out, --screen-low 360ms ease-out 45ms, --ribbon 360ms ease-out 45ms, --rim 420ms ease-out;

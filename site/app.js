@@ -56,9 +56,6 @@ const edgeControls = edgePlayer.querySelector(".edge-controls");
 const edgeName = edgePlayer.querySelector(".edge-name");
 const edgeLyric = edgePlayer.querySelector(".edge-lyric");
 const edgeTransport = edgePlayer.querySelector(".edge-transport");
-const saveLyric = document.querySelector(".save-lyric");
-const trayCard = document.querySelector(".tray-card");
-const saveResult = document.querySelector(".save-result");
 
 const tracks = [
   {
@@ -203,7 +200,6 @@ function syncPosition(position = queuedSeek ?? audio.currentTime) {
   });
   if (footerLyric.textContent !== line) footerLyric.textContent = line;
   if (edgeLyric.textContent !== line) edgeLyric.textContent = line;
-  saveLyric.disabled = !line;
   if (lyricChanged && line && !audio.paused && !reducedMedia.matches) {
     const emphasis = demo.hasAttribute("data-reading") ? readingLines[1] : footerLyric;
     const lineOnScreen = edgePlayer.hidden ? emphasis : edgeLyric;
@@ -755,30 +751,6 @@ for (const screen of displayScreens) {
     }
   });
 }
-
-saveLyric.addEventListener("click", () => {
-  const line = lyric.textContent;
-  if (!line) return;
-  const { key, title, artist } = tracks[trackIndex];
-  trayCard.dataset.theme = key;
-  trayCard.querySelector("blockquote").textContent = line;
-  trayCard.querySelector("small").textContent = `${title} — ${artist}`;
-  trayCard.hidden = false;
-  if (phoneLayout.matches) toolRail.show(trayCard.closest(".utility"));
-  const from = saveLyric.getBoundingClientRect();
-  const to = trayCard.getBoundingClientRect();
-  const visible = to.top >= siteHeader.offsetHeight && to.bottom <= window.innerHeight;
-  if (!visible) trayCard.scrollIntoView({ block: "center", behavior: "instant" });
-  trayCard.focus({ preventScroll: true });
-  saveResult.textContent = "Saved to Tray.";
-  if (!reducedMedia.matches) {
-    trayCard.getAnimations().forEach(animation => animation.cancel());
-    trayCard.animate([
-      { opacity: .25, transform: visible ? `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(.72)` : "translateY(-8px) scale(.96)" },
-      { opacity: 1, transform: "none" },
-    ], { duration: 330, easing: "cubic-bezier(.22,1,.36,1)" });
-  }
-});
 
 function updateHeader() {
   headerFrame = undefined;

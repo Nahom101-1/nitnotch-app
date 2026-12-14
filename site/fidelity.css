@@ -46,8 +46,8 @@
   box-shadow: inset 0 -1px #ffffff29;
 }
 .selector-notch.showcase-player {
-  min-height: 97px;
-  width: min(85%, 310px);
+  min-height: 84px;
+  width: min(62%, 270px);
 }
 .showcase-player .showcase-art {
   align-self: center;
@@ -151,11 +151,11 @@
 .display-screen:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) .display-hardware {
   --shoulder: 8px;
   --round: 13px;
-  width: 72%;
-  height: 82px;
+  width: 56%;
+  height: 72px;
 }
 .display-screen--cutout:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) .display-hardware {
-  width: 64%;
+  width: 52%;
   border-radius: 15px;
 }
 .display-screen:is([data-hover-open],:has(.display-preview[aria-pressed="true"])) :is(.compact-cover,.compact-meter) {
@@ -182,65 +182,6 @@
 .display-playing .showcase-wave { height: 9px; margin-top: 4px; }
 .display-preview { z-index: 3; }
 
-.tray-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
-  width: 134px;
-  padding: 0;
-  background: transparent;
-  justify-items: start;
-}
-.selfie-print {
-  position: relative;
-  overflow: hidden;
-  width: 112px;
-  aspect-ratio: 4 / 5;
-  border-radius: 9px;
-  color: white;
-}
-.selfie-print img {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 42%;
-  border-radius: 0;
-  transform: scaleX(-1);
-}
-.selfie-print::before {
-  position: absolute;
-  inset: 37% 0 0;
-  background: linear-gradient(transparent, var(--screen-top));
-  content: "";
-  z-index: 1;
-}
-.selfie-sleeve {
-  position: absolute;
-  top: 7%;
-  right: 9%;
-  z-index: 1;
-  transform: rotate(8deg);
-  width: 20%;
-  aspect-ratio: 1;
-  border-radius: 2px;
-  background: var(--cover-image) center / cover;
-  box-shadow: 5px 0 #161219, 0 1px 5px #120b15a0;
-}
-.tray-card .selfie-print blockquote {
-  position: absolute;
-  z-index: 2;
-  inset: auto 8px 8px;
-  font: italic 400 .875rem/1.1 Instrument, Georgia, serif;
-  text-wrap: balance;
-}
-.tray-label { font-size: .75rem; font-weight: 600; }
-.tray-track, .tray-age {
-  color: var(--room-muted);
-  font-size: .6875rem;
-  line-height: 1.35;
-}
-.tray-age { font-family: ui-monospace, monospace; }
 
 @media (prefers-reduced-motion: no-preference) {
   .display-hardware {

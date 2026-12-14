@@ -62,7 +62,7 @@ h1, h2 { line-height: 1; }
 .footer-brand span { font-size: 1.15em; }
 
 /* Data reads in mono, as in the notch */
-.hero-platform, .requirements, .tracks small, .tray-age, .player-seek time,
+.hero-platform, .requirements, .tracks small, .player-seek time,
 .alerts-facts strong, .display-examples figcaption strong {
   font-family: var(--mono);
   font-weight: 400;
@@ -113,7 +113,8 @@ h1, h2 { line-height: 1; }
 }
 .hero .laptop-lip { display: none; }
 .hero-display { padding-bottom: 0; }
-.hero .demo { width: 94%; z-index: 5; }
+.hero .demo { width: 54%; z-index: 5; }
+@media (max-width: 620px) { .hero .demo { width: 82%; } }
 .hero .screen-lyric { inset: auto 5% 30%; z-index: 4; }
 @media (min-width: 981px) {
   .hero-display { align-self: start; padding: clamp(28px, 4vw, 56px) clamp(28px, 4vw, 56px) 0 0; }
