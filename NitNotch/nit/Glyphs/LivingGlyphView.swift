@@ -119,7 +119,7 @@ struct LivingGlyphView: View {
         case .hud(let type): HUDGlyph.Right(type: type)
         case .airDrop: AirDropGlyph.Right()
         case .ping: PingGlyph.Right()
-        case .christmas: ChristmasGlyph.Countdown()
+        case .christmas: EmptyView()
         case .trackChange: TrackChangeGlyph()
         case .nowPlayingTitle: NowPlayingTitleGlyph()
         case .lyrics:
@@ -611,7 +611,7 @@ enum GlyphAccessibility {
         case .musicFeedback(let feedback):
             return feedback.label.capitalized
         case .christmas:
-            return FestiveSeason.countdown(on: .now).title
+            return FestiveSeason.greeting(on: .now).title
         }
     }
 }

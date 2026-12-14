@@ -336,7 +336,6 @@
     element.innerHTML = `<svg class="garland-wire" viewBox="0 0 100 ${sag + 6}" preserveAspectRatio="none"><path d="M0 1Q25 ${1 + sag * 2} 50 1Q75 ${1 + sag * 2} 100 1" vector-effect="non-scaling-stroke"/></svg>${bulbs}`;
   }
 
-  const countdown = christmasCountdown();
   const treeMarkup = document.querySelector("#xmas-tree").innerHTML;
 
   // Hero: a winter night around the MacBook
@@ -353,8 +352,8 @@
   };
   new ResizeObserver(layoutHeroGarland).observe(heroGarland);
 
-  // The hero's notch: lights under it, a tree and the days to Christmas in its wings
-  camera.insertAdjacentHTML("beforeend", `<span class="xmas-wing">${treeMarkup}<span class="xmas-count">${countdown.wing}</span></span><span class="garland garland--notch"></span>`);
+  // The hero's notch: lights under it and a tree in its wing
+  camera.insertAdjacentHTML("beforeend", `<span class="xmas-wing">${treeMarkup}</span><span class="garland garland--notch"></span>`);
   notchGarland(camera.querySelector(".garland--notch"), { per: 5, sag: 6, size: 4.5 });
 
   // Music: the showcase notch gets lights too, which quicken while a carol plays

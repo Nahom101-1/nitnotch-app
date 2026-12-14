@@ -3,8 +3,7 @@
 //  NitNotch
 //
 //  The idle closed notch in the season: a little tree in the left wing, its lights
-//  blinking at the glyphs' 12 fps and its star catching the light now and then, and the
-//  days to Christmas in the right. Music, alerts and timers always come first.
+//  blinking at the glyphs' 12 fps and its star catching the light now and then. Music, alerts and timers always come first.
 //  Also the present that opens when the notch wishes a merry Christmas.
 //
 
@@ -69,17 +68,6 @@ enum ChristmasGlyph {
             }
             path.closeSubpath()
             return path
-        }
-    }
-
-    struct Countdown: View {
-        var body: some View {
-            TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                Text(FestiveSeason.countdown(on: timeline.date).short)
-                    .font(NitTheme.mono(11, medium: true))
-                    .foregroundStyle(NitTheme.moon)
-                    .monospacedDigit()
-            }
         }
     }
 

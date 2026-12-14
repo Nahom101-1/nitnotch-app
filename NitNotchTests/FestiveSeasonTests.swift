@@ -56,33 +56,30 @@ final class FestiveSeasonTests: XCTestCase {
     }
 }
 
-final class FestiveCountdownTests: XCTestCase {
+final class FestiveGreetingTests: XCTestCase {
     private var calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Oslo")!
         return calendar
     }()
 
-    private func countdown(_ month: Int, _ day: Int, year: Int = 2026) -> FestiveSeason.Countdown {
-        FestiveSeason.countdown(on: calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!,
-                                calendar: calendar)
+    private func greeting(_ month: Int, _ day: Int, year: Int = 2026) -> FestiveSeason.Greeting {
+        FestiveSeason.greeting(on: calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!,
+                               calendar: calendar)
     }
 
-    func testCountsTheDaysToChristmas() {
-        XCTAssertEqual(countdown(12, 14).short, "11 d")
-        XCTAssertEqual(countdown(12, 14).title, "11 days to Christmas")
-        XCTAssertEqual(countdown(12, 14).detail, "Friday 25 December")
-        XCTAssertEqual(countdown(12, 1).short, "24 d")
+    func testDecemberSaysHappyHolidaysWithoutCounting() {
+        XCTAssertEqual(greeting(12, 14).title, "Happy holidays")
+        XCTAssertFalse(greeting(12, 14).detail.contains("days"))
     }
 
     func testChristmasEveAndDayHaveTheirOwnWords() {
-        XCTAssertEqual(countdown(12, 24).title, "Christmas Eve")
-        XCTAssertEqual(countdown(12, 25).title, "Merry Christmas")
+        XCTAssertEqual(greeting(12, 24).title, "Christmas Eve")
+        XCTAssertEqual(greeting(12, 25).title, "Merry Christmas")
     }
 
-    func testAfterChristmasItLooksToTheNewYear() {
-        XCTAssertEqual(countdown(12, 28).detail, "4 days to 2027")
-        XCTAssertEqual(countdown(1, 3, year: 2027).title, "Happy New Year")
+    func testJanuaryIsTheNewYear() {
+        XCTAssertEqual(greeting(1, 3, year: 2027).title, "Happy New Year")
     }
 }
 
@@ -105,7 +102,6 @@ final class FestiveRenderTests: XCTestCase {
                 HStack(spacing: 8) {
                     ChristmasGlyph.Tree().frame(width: 22, height: 22)
                     Color.black.frame(width: 190)
-                    ChristmasGlyph.Countdown().frame(width: 40, alignment: .trailing)
                 }
                 .frame(height: 34)
                 .padding(.horizontal, 14)

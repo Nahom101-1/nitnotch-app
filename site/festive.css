@@ -166,7 +166,7 @@
 }
 @keyframes glint { 50% { opacity: .2; } }
 
-/* ---------- The hero notch: lights under it, a tree and the countdown in its wings ---------- */
+/* ---------- The hero notch: lights under it, a tree in its wing ---------- */
 .camera .garland--notch { top: calc(100% - 1px); left: 7%; right: 7%; height: 14px; transition: opacity 160ms ease-out; }
 .demo[data-open="true"] .camera .garland--notch { opacity: 0; }
 .xmas-wing { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
@@ -191,18 +191,9 @@
   .tree-star { animation: glint 2.4s steps(2) infinite; }
 }
 @keyframes tw { 50% { opacity: .25; } }
-.xmas-count {
-  position: absolute;
-  right: .8em;
-  top: calc(var(--notch-row) / 2);
-  translate: 0 -50%;
-  color: #ffd27a;
-  font: 500 calc(var(--notch-row) * .36)/1 NitMono, ui-monospace, monospace;
-  white-space: nowrap;
-}
 .camera .xmas-wing { font-size: calc(var(--notch-row) * .3); }
 
-/* At rest, and for its own alert, the closed notch shows the tree and the days */
+/* At rest, and for its own alert, the closed notch shows the tree */
 :root[data-season="christmas"] .demo[data-open="false"]:not([data-playing="true"]):not([data-ping]) {
   --notch-compact: calc(var(--notch-hardware) + 15cqi);
 }

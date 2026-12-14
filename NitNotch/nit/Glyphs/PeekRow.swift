@@ -66,13 +66,13 @@ struct PeekRow: View {
 
     private var christmas: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
-            let countdown = FestiveSeason.countdown(on: timeline.date)
+            let greeting = FestiveSeason.greeting(on: timeline.date)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(countdown.title)
+                Text(greeting.title)
                     .font(NitTheme.titleSerif(15))
                     .foregroundStyle(NitTheme.moon)
                     .layoutPriority(1)
-                Text(countdown.detail)
+                Text(greeting.detail)
                     .font(NitTheme.mono(NitTheme.Size.caption))
                     .foregroundStyle(NitTheme.dim)
             }
@@ -80,7 +80,7 @@ struct PeekRow: View {
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(countdown.title), \(countdown.detail)")
+            .accessibilityLabel("\(greeting.title), \(greeting.detail)")
         }
     }
 

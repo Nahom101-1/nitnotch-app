@@ -82,7 +82,7 @@ enum GlyphResolver {
             }
             return closedStyle == .title ? .nowPlayingTitle : .nowPlaying
         }
-        // In the season, an idle notch shows the tree and the days to Christmas
+        // In the season, an idle notch shows the tree
         if FestiveSeason.showsNow() { return .christmas }
         return nil
     }
