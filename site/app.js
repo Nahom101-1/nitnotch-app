@@ -880,3 +880,152 @@ window.addEventListener("hashchange", revealChapterLink);
 revealChapterLink();
 edgeName.textContent = tracks[trackIndex].title;
 syncPosition(0);
+
+// Alerts as the app words them (AgentCenter, GitHubActionsWatcher)
+const pingCopy = {
+  claude: { status: "info", badge: "You're up", title: "Claude needs you", detail: "api · wants permission" },
+  terminal: { status: "ok", badge: "Done", title: "Finished in 42 s", detail: "npm test" },
+  ci: { status: "fail", badge: "Failed", title: "CI failed", detail: "web · main · Tests" },
+  codex: { status: "ok", badge: "Done", title: "Codex is done", detail: "site" },
+};
+
+function showPing(root, key) {
+  const ping = pingCopy[key];
+  if (!ping) return;
+  for (const element of root.querySelectorAll(".ping-glyph, .ping-badge, .ping-title")) element.dataset.status = ping.status;
+  root.querySelector(".ping-badge").textContent = ping.badge;
+  root.querySelector(".ping-title").textContent = ping.title;
+  root.querySelector(".ping-detail").textContent = ping.detail;
+}
+
+// Hero: the closed notch takes one alert at a time, shrinking back between them as the
+// app's attention queue does.
+const heroPings = ["music", "claude", "terminal", "ci", "codex"];
+const heroPing = camera.querySelector(".notch-ping");
+let heroPingIndex = -1;
+let heroPingTimer;
+let heroPingRunning = false;
+
+function stepHeroPing() {
+  if (demo.dataset.ping) {
+    delete demo.dataset.ping;
+    heroPingTimer = setTimeout(stepHeroPing, 520);
+    return;
+  }
+  heroPingIndex = (heroPingIndex + 1) % heroPings.length;
+  const key = heroPings[heroPingIndex];
+  showPing(heroPing, key);
+  demo.dataset.ping = key;
+  heroPingTimer = setTimeout(stepHeroPing, key === "music" ? 3000 : 2800);
+}
+
+function syncHeroPings() {
+  const closed = demo.dataset.open === "false";
+  const run = closed && playerVisible && !document.hidden && !demo.hasAttribute("data-peek");
+  if (reducedMedia.matches) {
+    clearTimeout(heroPingTimer);
+    heroPingRunning = false;
+    showPing(heroPing, "claude");
+    if (closed) demo.dataset.ping = "claude";
+    else delete demo.dataset.ping;
+    return;
+  }
+  if (!closed) delete demo.dataset.ping;
+  if (run === heroPingRunning) return;
+  heroPingRunning = run;
+  clearTimeout(heroPingTimer);
+  // Resume a moment after the player closes or the pointer leaves
+  if (run) heroPingTimer = setTimeout(stepHeroPing, demo.dataset.ping ? 1400 : 600);
+}
+
+if ("MutationObserver" in window) {
+  new MutationObserver(syncHeroPings).observe(demo, { attributes: true, attributeFilter: ["data-open", "data-peek"] });
+}
+if ("IntersectionObserver" in window) new IntersectionObserver(syncHeroPings).observe(display);
+document.addEventListener("visibilitychange", syncHeroPings);
+reducedMedia.addEventListener("change", syncHeroPings);
+syncHeroPings();
+
+// Claude Code and terminal: a scripted session. The notch speaks only while the terminal
+// is behind another window, and clicking it brings the terminal back.
+const alertsDemo = document.querySelector(".alerts-demo");
+const alertsNotch = alertsDemo.querySelector(".alerts-notch");
+const terminalLines = alertsDemo.querySelector(".terminal-lines");
+const sessionLines = [
+  ["<span class=dim>~/api</span> ❯ claude"],
+  ["<span class=you>&gt; Add rate limiting to the login route</span>"],
+  ["<span class=tool>⏺ Update(src/routes/login.ts)</span>"],
+  ["<span class=ask>  Allow this edit?  1. Yes   2. No</span>"],
+  ["  ❯ 1. Yes"],
+  ["<span class=ok>⏺ Login now allows 5 attempts a minute.</span>"],
+  ["<span class=dim>~/api</span> ❯ npm test"],
+  ["<span class=ok>  ✓ 48 passed</span> <span class=dim>(42 s)</span>"],
+];
+terminalLines.innerHTML = sessionLines.map(([line]) => `<span hidden>${line}</span>`).join("");
+const sessionRows = [...terminalLines.children];
+const alertSteps = [
+  { front: "terminal", lines: 2, ms: 1400 },
+  { front: "terminal", lines: 4, ms: 1100 },
+  { front: "browser", lines: 4, ms: 800 },
+  { front: "browser", lines: 4, ping: "claude", ms: 2800 },
+  { front: "terminal", lines: 6, ms: 1700, press: true },
+  { front: "terminal", lines: 7, ms: 900 },
+  { front: "browser", lines: 7, ms: 1400 },
+  { front: "browser", lines: 8, ping: "terminal", ms: 2800 },
+  { front: "browser", lines: 8, ms: 500 },
+  { front: "browser", lines: 8, ping: "ci", ms: 2800 },
+  { front: "browser", lines: 8, ms: 900 },
+];
+let alertStep = 0;
+let alertTimer;
+let alertsVisible = false;
+
+function renderAlertStep(index) {
+  const step = alertSteps[index];
+  alertStep = index;
+  alertsDemo.dataset.front = step.front;
+  sessionRows.forEach((row, i) => { row.hidden = i >= step.lines; });
+  if (step.ping) {
+    showPing(alertsNotch, step.ping);
+    alertsDemo.dataset.ping = step.ping;
+    const { title, detail } = pingCopy[step.ping];
+    alertsNotch.setAttribute("aria-label", `${title}, ${detail}. Go to the terminal`);
+  } else {
+    delete alertsDemo.dataset.ping;
+    alertsNotch.setAttribute("aria-label", "Notch: go to the terminal");
+  }
+  if (step.press && !reducedMedia.matches) {
+    alertsNotch.animate([{ scale: 1 }, { scale: .96 }, { scale: 1 }], { duration: 260, easing: "ease-out" });
+  }
+}
+
+function runAlerts() {
+  clearTimeout(alertTimer);
+  if (!alertsVisible || document.hidden || reducedMedia.matches) {
+    // Hold on the moment that explains the feature
+    if (reducedMedia.matches) renderAlertStep(3);
+    return;
+  }
+  alertTimer = setTimeout(() => {
+    renderAlertStep((alertStep + 1) % alertSteps.length);
+    runAlerts();
+  }, alertSteps[alertStep].ms);
+}
+
+alertsNotch.addEventListener("click", () => {
+  if (!alertsDemo.dataset.ping) return;
+  // Bring the terminal forward, as a click on the real notch does
+  const next = alertSteps.findIndex((step, i) => i > alertStep && step.front === "terminal");
+  renderAlertStep(next === -1 ? 0 : next);
+  if (next === -1) alertsDemo.dataset.front = "terminal";
+  runAlerts();
+});
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(([entry]) => {
+    alertsVisible = entry.isIntersecting;
+    runAlerts();
+  }, { threshold: .3 }).observe(alertsDemo);
+}
+document.addEventListener("visibilitychange", runAlerts);
+reducedMedia.addEventListener("change", runAlerts);
+renderAlertStep(reducedMedia.matches ? 3 : 0);

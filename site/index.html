@@ -3,23 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NitNotch | Music in your Mac notch</title>
-  <meta name="description" content="See what’s playing, skip tracks and follow synced lyrics from your MacBook notch. Download NitNotch free during beta.">
-  <meta name="theme-color" content="#f2eee6">
+  <title>NitNotch | Music, alerts and files in your Mac’s notch</title>
+  <meta name="description" content="NitNotch puts what’s playing, alerts from Claude Code, Codex and zsh, and a clipboard and file tray in your MacBook’s notch. Free during beta.">
+  <meta name="theme-color" content="#f2ebdd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0a0f" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="NitNotch | Music in your MacBook notch">
-  <meta property="og:description" content="Now playing and synced lyrics from the top of your screen. Free during beta.">
+  <meta property="og:title" content="NitNotch | Music, alerts and files in your Mac’s notch">
+  <meta property="og:description" content="What’s playing, Claude Code and terminal alerts, and a file tray, in your MacBook’s notch. Free during beta.">
   <meta property="og:image" content="https://nitnotch.nahom.no/img/og.png">
   <meta property="og:image:alt" content="The NitNotch music player open in the MacBook notch">
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/icon.png">
-  <script src="appearance.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="notch-shape.css">
   <link rel="stylesheet" href="notch-motion.css">
   <link rel="stylesheet" href="notch-glass.css">
   <link rel="stylesheet" href="listening-room.css">
   <link rel="stylesheet" href="fidelity.css">
+  <link rel="stylesheet" href="alerts.css">
+  <link rel="stylesheet" href="theme.css">
   <script src="app.js" defer></script>
 </head>
 <body id="top">
@@ -28,13 +30,10 @@
     <div class="header wrap">
       <a class="brand" href="#top" aria-label="NitNotch, back to top"><img src="img/icon.png" width="28" height="28" alt="">NitNotch</a>
       <nav aria-label="Main navigation">
+        <a href="#alerts">Alerts</a>
         <a class="nav-section" href="#music">Music</a>
-        <a href="#extras">Tools</a>
+        <a class="nav-section" href="#extras">Tray</a>
         <a class="nav-section" href="#displays">Displays</a>
-        <button class="appearance" type="button" aria-label="Dark mode" aria-pressed="false" hidden>
-          <svg class="appearance-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6m0 9.8v1.6M1.5 8h1.6m9.8 0h1.6M3.4 3.4l1.1 1.1m7 7 1.1 1.1m0-9.2-1.1 1.1m-7 7-1.1 1.1"/></svg>
-          <svg class="appearance-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z"/></svg>
-        </button>
         <a class="nav-install" href="#install">Download</a>
       </nav>
     </div>
@@ -61,9 +60,9 @@
           <div class="bezel">
             <div class="screen">
               <div class="wallpaper" aria-hidden="true"></div><div class="desktop-menu" aria-hidden="true"></div>
-              <div class="demo" data-open="true" data-playing="false" data-intro>
+              <div class="demo" data-open="false" data-playing="false">
                 <noscript><img class="demo-poster" src="img/real/open-player.png" alt="NitNotch open at the camera notch" width="1160" height="428"></noscript>
-                <div class="demo-player enhanced" id="player" role="group" aria-label="NitNotch demo player">
+                <div class="demo-player enhanced" id="player" role="group" aria-label="NitNotch demo player" inert>
                   <div class="notch-toolbar">
                     <div>
                       <button class="music-tab" type="button" aria-label="Show playback controls" title="Now Playing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="16" cy="16" rx="3" ry="2"/></svg></button>
@@ -108,13 +107,18 @@
                   </div>
                   <p class="player-status" role="status" hidden></p>
                 </div>
-                <button class="camera enhanced" type="button" aria-label="Close notch player" aria-expanded="true" aria-controls="player">
+                <button class="camera enhanced" type="button" aria-label="Open notch player" aria-expanded="false" aria-controls="player">
                   <span class="camera-glass" aria-hidden="true"></span>
                   <span class="compact-cover" aria-hidden="true"></span>
                   <span class="compact-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
                   <span class="compact-peek" aria-hidden="true">
                     <span class="peek-track"><strong>Swansong</strong> <span>Josh Woodward</span></span>
                     <span class="peek-progress"><i></i></span>
+                  </span>
+                  <span class="notch-ping" aria-hidden="true">
+                    <i class="ping-glyph"></i>
+                    <span class="ping-badge"></span>
+                    <span class="ping-row"><strong class="ping-title"></strong><span class="ping-detail"></span></span>
                   </span>
                 </button>
               </div>
@@ -127,8 +131,8 @@
       </div>
       <div class="hero-copy">
         <div class="hero-message">
-          <h1 id="hero-title">Music in your notch.</h1>
-          <p class="hero-description">Skip tracks and follow synced lyrics without switching apps.</p>
+          <h1 id="hero-title">Music, alerts and files in your notch.</h1>
+          <p class="hero-description">See what’s playing, know when Claude Code or a long command needs you, and keep copied text and files close by.</p>
         </div>
         <div class="hero-action">
           <a class="button" data-download aria-describedby="hero-platform" href="https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg">Download for Mac</a>
@@ -137,10 +141,41 @@
       </div>
     </section>
 
+    <section class="alerts wrap" id="alerts" aria-labelledby="alerts-title">
+      <div class="alerts-copy" data-reveal>
+        <h2 id="alerts-title">Know when Claude Code needs you.</h2>
+        <p>When Claude Code or Codex stops to ask for permission, or a long command in zsh finishes, the notch tells you. Click it to go back to that terminal.</p>
+        <ul class="alerts-facts">
+          <li><strong>Claude Code and Codex</strong><span>Asks for permission, finished, hit an error.</span></li>
+          <li><strong>zsh</strong><span>Commands that run longer than a time you choose, with exit status.</span></li>
+          <li><strong>GitHub Actions</strong><span>CI passed or failed, for the repos you pick.</span></li>
+        </ul>
+        <p class="alerts-note">Stays quiet when that terminal is already in front. Turn it on in Settings → Developer.</p>
+      </div>
+      <div class="alerts-demo enhanced" data-reveal style="--reveal-delay: 60ms" data-step="0">
+        <div class="alerts-screen">
+          <div class="alerts-menu" aria-hidden="true"></div>
+          <button class="alerts-notch display-hardware" type="button" aria-label="Notch: go to the terminal">
+            <i class="ping-glyph" aria-hidden="true"></i>
+            <span class="ping-badge" aria-hidden="true"></span>
+            <span class="ping-row" aria-hidden="true"><strong class="ping-title"></strong><span class="ping-detail"></span></span>
+          </button>
+          <div class="alerts-window alerts-browser" aria-hidden="true">
+            <span class="window-bar"><i></i><i></i><i></i><b>Pull request #214</b></span>
+            <span class="browser-lines"><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="alerts-window alerts-terminal" aria-hidden="true">
+            <span class="window-bar"><i></i><i></i><i></i><b>zsh — api</b></span>
+            <pre class="terminal-lines"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="music wrap" aria-labelledby="music">
       <div class="music-intro" data-reveal>
-        <h2 id="music">Colours from the cover.</h2>
-        <p>Works with Spotify, Apple Music and most browser audio.</p>
+        <h2 id="music">Music player.</h2>
+        <p>Cover, controls and synced lyrics, coloured by the album art. Works with Spotify, Apple Music and most browser audio.</p>
       </div>
       <div class="record-selector" id="sleeve" data-theme="velvet" data-reveal style="--reveal-delay: 60ms">
         <div class="selector-preview" aria-hidden="true">
@@ -183,36 +218,18 @@
     </section>
 
     <section class="extras wrap" id="extras" aria-labelledby="extras-title">
-      <h2 id="extras-title">Also in your notch.</h2>
+      <h2 id="extras-title">Tray, meetings and focus.</h2>
       <div class="phone-selectors" id="tool-selectors" role="group" aria-label="Choose a tool">
-        <button type="button" aria-pressed="true">Selfies</button>
-        <button type="button" aria-pressed="false">Tray</button>
+        <button type="button" aria-pressed="true">Tray</button>
         <button type="button" aria-pressed="false">Meetings</button>
         <button type="button" aria-pressed="false">Focus</button>
+        <button type="button" aria-pressed="false">Selfies</button>
       </div>
       <div class="extras-flow" data-reveal>
         <div class="extras-items" id="tool-examples">
-          <article class="utility" id="utility-selfies" data-utility="selfies">
-            <h3>Lyric Selfies</h3>
-            <p>Save the current lyric with a photo.</p>
-            <button type="button" class="save-lyric enhanced" title="Save the current lyric with the sample portrait">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1-2h6l1 2h4v11H4z"/><circle cx="12" cy="13.5" r="3"/></svg>
-              Save lyric
-            </button>
-            <span class="save-result" role="status"></span>
-            <figure class="utility-edge native-clip">
-              <img src="media/native-selfie.webp" width="1240" height="492" alt="Lyric selfie with a sample portrait and the lyric So the city could hear us sing" loading="lazy">
-              <video data-src="media/native-selfie.mp4" poster="media/native-selfie.webp" width="1240" height="492" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
-              <figcaption class="clip-cue" hidden>
-                <span class="clip-progress" aria-hidden="true"><i></i></span>
-                <button class="clip-button" type="button" aria-label="Play Lyric Selfies clip"><i class="clip-symbol" aria-hidden="true"></i></button>
-
-              </figcaption>
-            </figure>
-          </article>
           <article class="utility" id="utility-tray" data-utility="tray">
             <h3>Clipboard and Tray</h3>
-            <p>Saved clips and files, ready to drag.</p>
+            <p>What you copy, new screenshots and downloads, and files you drop on the notch. Drag them into any app.</p>
             <div class="tray-card" data-theme="velvet" tabindex="-1" aria-label="Saved lyric card" role="group" hidden>
               <div class="selfie-print">
                 <img src="img/real/selfie-portrait.webp" alt="" width="768" height="576" loading="lazy">
@@ -235,7 +252,7 @@
           </article>
           <article class="utility" id="utility-meeting" data-utility="meeting">
             <h3>Meeting reminders</h3>
-            <p>Check your camera and lighting before you join.</p>
+            <p>Your next meeting shows a few minutes ahead. Click it to check your camera and light, then join.</p>
             <figure class="utility-edge native-clip">
               <img src="media/native-meeting.webp" width="1240" height="492" alt="A Design Review reminder expands into the pre-call camera and lighting check" loading="lazy">
               <video data-src="media/native-meeting.mp4" poster="media/native-meeting.webp" width="1240" height="492" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
@@ -248,13 +265,31 @@
           </article>
           <article class="utility" id="utility-timer" data-utility="timer">
             <h3>Focus timer</h3>
-            <p>A countdown that stays in view.</p>
+            <p>A countdown that stays at the top of the screen while you work.</p>
             <figure class="utility-edge native-clip">
               <img src="media/native-timer.webp" width="1240" height="224" alt="A 15-minute focus countdown runs inside the notch" loading="lazy">
               <video data-src="media/native-timer.mp4" poster="media/native-timer.webp" width="1240" height="224" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
               <figcaption class="clip-cue" hidden>
                 <span class="clip-progress" aria-hidden="true"><i></i></span>
                 <button class="clip-button" type="button" aria-label="Play Focus timer clip"><i class="clip-symbol" aria-hidden="true"></i></button>
+
+              </figcaption>
+            </figure>
+          </article>
+          <article class="utility" id="utility-selfies" data-utility="selfies">
+            <h3>Lyric Selfies</h3>
+            <p>Save the current lyric with a photo.</p>
+            <button type="button" class="save-lyric enhanced" title="Save the current lyric with the sample portrait">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1-2h6l1 2h4v11H4z"/><circle cx="12" cy="13.5" r="3"/></svg>
+              Save lyric
+            </button>
+            <span class="save-result" role="status"></span>
+            <figure class="utility-edge native-clip">
+              <img src="media/native-selfie.webp" width="1240" height="492" alt="Lyric selfie with a sample portrait and the lyric So the city could hear us sing" loading="lazy">
+              <video data-src="media/native-selfie.mp4" poster="media/native-selfie.webp" width="1240" height="492" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <figcaption class="clip-cue" hidden>
+                <span class="clip-progress" aria-hidden="true"><i></i></span>
+                <button class="clip-button" type="button" aria-label="Play Lyric Selfies clip"><i class="clip-symbol" aria-hidden="true"></i></button>
 
               </figcaption>
             </figure>
@@ -266,7 +301,7 @@
 
     <section class="compatibility wrap" id="displays" aria-labelledby="supported-title">
       <div class="display-heading">
-        <h2 id="supported-title">With or without a notch.</h2>
+        <h2 id="supported-title">Works on any Mac display.</h2>
         <button type="button" class="sleeve-play enhanced" id="display-play">Play demo</button>
       </div>
       <div class="phone-selectors" id="display-selectors" role="group" aria-label="Choose a display type">

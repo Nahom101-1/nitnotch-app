@@ -1,0 +1,120 @@
+/* NitNotch's own tokens (NitTheme.swift): serif for names, mono for data, system for
+   everything else; ink, paper and moon, with coral, mint and sky for status. The page
+   follows the system's light or dark appearance. */
+@font-face {
+  font-family: NitMono;
+  src: url("fonts/DMMono-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: Instrument;
+  src: url("fonts/InstrumentSerif-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --nit-ink: #0b0a0f;
+  --nit-paper: #f2ebdd;
+  --nit-moon: #f5e9da;
+  --nit-coral: #ff4f7b;
+  --nit-orchid: #9b6bff;
+  --nit-mint: #5fd38d;
+  --nit-sky: #6fa8ff;
+  --serif: Instrument, Georgia, serif;
+  --mono: NitMono, ui-monospace, monospace;
+
+  --paper: var(--nit-paper);
+  --ink: var(--nit-ink);
+  --muted: rgb(11 10 15 / .64);
+  --line: rgb(11 10 15 / .13);
+  --white: var(--nit-moon);
+  --pin: #c8244f;
+  --ring: 2px solid var(--pin);
+  --room: #000;
+  --room-light: var(--nit-moon);
+  --room-muted: rgb(245 233 218 / .62);
+  --room-line: rgb(255 255 255 / .13);
+  --room-accent: var(--nit-coral);
+  --heading: clamp(2.4rem, 4.6vw, 4.1rem);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: var(--nit-ink);
+    --ink: var(--nit-moon);
+    --muted: rgb(245 233 218 / .62);
+    --line: rgb(245 233 218 / .13);
+    --pin: #ff7597;
+  }
+  .hero, .extras, .page-close, .alerts-screen { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); }
+}
+
+body { background: var(--paper); }
+h1, h2, .utility h3, .footer-brand span {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -.012em;
+}
+h1, h2 { line-height: 1; }
+.utility h3 { font-size: clamp(1.6rem, 2.6vw, 2.4rem); line-height: 1.02; }
+.footer-brand span { font-size: 1.15em; }
+
+/* Data reads in mono, as in the notch */
+.hero-platform, .requirements, .tracks small, .tray-age, .player-seek time,
+.alerts-facts strong, .display-examples figcaption strong {
+  font-family: var(--mono);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.hero-platform, .requirements { font-size: .8125rem; }
+.alerts-facts strong, .display-examples figcaption strong { font-size: .8125rem; }
+
+/* Surfaces are the notch itself: black */
+.hero { background: radial-gradient(ellipse at 80% 60%, #1a1720, #000 68%); }
+.page-close { background: #000; }
+.page-close::before { background: var(--paper); }
+.extras { background: #000; }
+
+/* Actions */
+.button { background: var(--ink); color: var(--paper); }
+.button:hover { background: color-mix(in srgb, var(--ink) 84%, var(--nit-coral)); }
+.hero-action .button, .install-copy .button { background: var(--nit-moon); color: var(--nit-ink); }
+.hero-action .button:hover, .install-copy .button:hover { background: #fff; }
+.site-header .nav-install { background: var(--ink); color: var(--paper); }
+.site-header .nav-install:hover { background: color-mix(in srgb, var(--ink) 84%, var(--nit-coral)); }
+.site-header nav a[aria-current="location"]:not(.nav-install) { color: var(--ink); }
+.site-header nav a[aria-current="location"]:not(.nav-install)::after { background: var(--nit-coral); height: 2px; }
+.help details:target summary, .help summary::after { color: var(--nit-coral); }
+.sleeve-play { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.sleeve-play:hover, .tracks button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.tracks button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.extras[data-scroll-active] .utility.is-active::before { background: var(--nit-coral); }
+.js .extras .phone-selectors { background: #141218; }
+.extras .phone-selectors button[aria-pressed="true"] { background: #2a2730; }
+@media (max-width: 620px) {
+  .js .phone-selectors { background: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
+}
+::selection { color: var(--nit-ink); background: color-mix(in srgb, var(--nit-coral) 45%, var(--nit-moon)); }
+
+/* Hero: the top-centre of a MacBook screen, so the notch reads at about its real size */
+.hero .laptop { width: min(100%, 860px); }
+.hero .bezel { margin-inline: 0; border-color: #3a3640; box-shadow: 0 0 0 1px #5d5763; }
+.hero .screen { aspect-ratio: 16 / 8.4; }
+.hero .screen::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 38%;
+  z-index: 3;
+  background: linear-gradient(transparent, #000);
+  pointer-events: none;
+}
+.hero .laptop-lip { display: none; }
+.hero-display { padding-bottom: 0; }
+.hero .demo { width: 94%; z-index: 5; }
+.hero .screen-lyric { inset: auto 5% 30%; z-index: 4; }
+@media (min-width: 981px) {
+  .hero-display { align-self: start; padding: clamp(28px, 4vw, 56px) clamp(28px, 4vw, 56px) 0 0; }
+}

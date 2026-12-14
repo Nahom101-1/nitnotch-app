@@ -12,7 +12,7 @@
   --room-accent: #ffc9d7;
 }
 
-#music, #extras, #displays, #install, .utility, #music-credits, .help details {
+#alerts, #music, #extras, #displays, #install, .utility, #music-credits, .help details {
   scroll-margin-top: 84px;
 }
 .site-header {
