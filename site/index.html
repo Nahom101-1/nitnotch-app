@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="festive.css">
   <script src="app.js" defer></script>
+  <script src="festive.js" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -151,6 +152,38 @@
         <div class="hero-action">
           <a class="button" data-download aria-describedby="hero-platform" href="https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg">Download for Mac</a>
           <p class="hero-platform" id="hero-platform">macOS 14 or later<span class="festive-only"> · Christmas theme on until 6 January</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="xmas wrap" id="christmas" aria-labelledby="xmas-title">
+      <div class="xmas-copy">
+        <h2 id="xmas-title">Christmas in your notch.</h2>
+        <p>From 1 December to 6 January the notch gets snow, a string of lights and a countdown to the 25th. Santa flies across once a day. It’s on by default; turn it off in Settings → Look → Christmas.</p>
+        <div class="xmas-actions">
+          <button type="button" class="xmas-button" data-xmas="snow"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10 2v16M3.1 6l13.8 8M3.1 14l13.8-8M8 3.5l2 2 2-2M8 16.5l2-2 2 2"/></svg>Make it snow</button>
+          <button type="button" class="xmas-button" data-xmas="sleigh"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15h13a3 3 0 0 0 3-3M5 15v-3h9l2-5M5 12 3 8"/><circle cx="9" cy="6" r="2"/></svg>Send the sleigh</button>
+          <button type="button" class="xmas-button" data-xmas="present"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h14v3H3zM4 11h12v7H4zM10 8v10M10 8C8 4 5 5 6.5 7.5M10 8c2-4 5-3 3.5-.5"/></svg>Open the present</button>
+        </div>
+      </div>
+      <div class="xmas-stage" aria-hidden="true">
+        <div class="winter-moon"></div>
+        <div class="winter-flight"></div>
+        <canvas class="winter-snow"></canvas>
+        <svg class="xmas-pines" viewBox="0 0 400 120" preserveAspectRatio="xMidYMax meet">
+          <g fill="#173526"><path d="M40 112 58 62 76 112z"/><path d="M48 86 58 52 68 86z"/><path d="M300 114 322 54 344 114z"/><path d="M310 84 322 40 334 84z"/><path d="M350 116 364 80 378 116z"/></g>
+          <g fill="#eef3fb"><path d="M52 72 58 56 64 72 58 68z"/><path d="M315 62 322 44 329 62 322 58z"/><path d="M359 92 364 82 369 92 364 89z"/></g>
+        </svg>
+        <div class="xmas-gift"><i class="gift-glow"></i><i class="gift-box"></i><i class="gift-lid"><b></b></i></div>
+        <div class="xmas-notch-wrap">
+          <div class="xmas-notch display-hardware">
+            <span class="xmas-wing">
+              <svg class="xmas-tree" viewBox="0 0 20 24"><path class="tree-star" d="M10 .6l1 2.2 2.4.3-1.8 1.6.5 2.3L10 5.8 7.9 7l.5-2.3-1.8-1.6 2.4-.3z"/><path class="tree-body" d="M10 4.5 15.5 11H12.6l4.4 5.6h-3.1L19 22H1l5.1-5.4H3l4.4-5.6H4.5z"/><rect class="tree-trunk" x="8.6" y="22" width="2.8" height="2"/><circle class="tw tw-1" cx="8.4" cy="10.6" r=".95"/><circle class="tw tw-2" cx="12" cy="14.6" r=".95"/><circle class="tw tw-3" cx="7" cy="17" r=".95"/><circle class="tw tw-1" cx="13.6" cy="19.4" r=".95"/><circle class="tw tw-2" cx="9.6" cy="19.8" r=".95"/></svg>
+              <span class="xmas-count"></span>
+            </span>
+            <span class="ping-row"><strong class="ping-title" data-status="festive">Merry Christmas</strong><span class="ping-detail">from NitNotch</span></span>
+          </div>
+          <div class="garland garland--notch"></div>
         </div>
       </div>
     </section>

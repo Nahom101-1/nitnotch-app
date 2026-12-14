@@ -915,8 +915,19 @@ const pingCopy = {
   terminal: { status: "ok", badge: "Done", title: "Finished in 42 s", detail: "npm test" },
   ci: { status: "fail", badge: "Failed", title: "CI failed", detail: "web · main · Tests" },
   codex: { status: "ok", badge: "Done", title: "Codex is done", detail: "site" },
-  christmas: { status: "info", badge: "🎄", title: "Merry Christmas", detail: "from NitNotch" },
 };
+
+// Christmas countdown, shared with festive.js: the notch's wing and its peek
+function christmasCountdown(today = new Date()) {
+  const year = today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear();
+  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const days = Math.round((new Date(year, 11, 25) - midnight) / 864e5);
+  if (days > 1) return { wing: `${days} d`, title: `${days} days to Christmas` };
+  if (days === 1) return { wing: "Eve", title: "Christmas Eve" };
+  if (days === 0) return { wing: "Today", title: "Merry Christmas" };
+  return { wing: "✦", title: today.getMonth() === 0 ? "Happy New Year" : "Happy holidays" };
+}
+if (festive) pingCopy.xmas = { status: "festive", badge: "", title: christmasCountdown().title, detail: "from NitNotch" };
 
 function showPing(root, key) {
   const ping = pingCopy[key];
@@ -930,7 +941,7 @@ function showPing(root, key) {
 // Hero: the closed notch takes one alert at a time, shrinking back between them as the
 // app's attention queue does.
 const heroPings = ["music", "claude", "terminal", "ci", "codex"];
-if (festive) heroPings.splice(1, 0, "christmas");
+if (festive) heroPings.splice(1, 0, "xmas");
 const heroPing = camera.querySelector(".notch-ping");
 let heroPingIndex = -1;
 let heroPingTimer;
@@ -1059,25 +1070,3 @@ if ("IntersectionObserver" in window) {
 document.addEventListener("visibilitychange", runAlerts);
 reducedMedia.addEventListener("change", runAlerts);
 renderAlertStep(reducedMedia.matches ? 3 : 0);
-
-// Christmas: snow on the screens, a snow cap on the notches and, in the hero, a sleigh
-if (festive) {
-  for (const screen of document.querySelectorAll(".hero .screen, .alerts-screen")) {
-    const snow = document.createElement("div");
-    snow.className = "festive-snow";
-    snow.setAttribute("aria-hidden", "true");
-    for (let index = 0; index < 18; index++) {
-      const flake = document.createElement("i");
-      flake.style.setProperty("--x", `${(index * 37 + 11) % 100}%`);
-      flake.style.setProperty("--size", `${2 + (index * 7) % 4}px`);
-      flake.style.setProperty("--fall", `${7 + (index * 5) % 6}s`);
-      flake.style.setProperty("--delay", `${-((index * 1.7) % 9)}s`);
-      snow.append(flake);
-    }
-    screen.append(snow);
-  }
-  const cap = '<svg class="festive-cap" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100Q100 2.4 97 2.4H90.2Q90.2 5.6 88 5.6T85.8 2.4H73.2Q73.2 7.2 71 7.2T68.8 2.4H57.2Q57.2 5.8 55 5.8T52.8 2.4H36.2Q36.2 6.6 34 6.6T31.8 2.4H16.2Q16.2 5 14 5T11.8 2.4H3Q0 2.4 0 0Z"/></svg>';
-  camera.insertAdjacentHTML("beforeend", cap);
-  document.querySelector(".hero .screen").insertAdjacentHTML("beforeend",
-    '<div class="festive-sleigh" aria-hidden="true"><span>🦌🦌🛷🎅</span></div>');
-}
