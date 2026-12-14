@@ -18,15 +18,10 @@ for (const version of document.querySelectorAll("[data-version]")) version.textC
 const demo = document.querySelector(".demo");
 const display = document.querySelector("#hero-display");
 const sleeve = document.querySelector("#sleeve");
-const sleeveNotch = sleeve.querySelector(".selector-notch");
 const previewTracks = [...document.querySelectorAll(".showcase-player")].map((preview) => ({
   title: preview.querySelector(".showcase-title"),
   artist: preview.querySelector(".showcase-artist"),
 }));
-const handoff = document.querySelector(".notch-handoff");
-const handoffTitle = handoff.querySelector("strong");
-const handoffMeter = handoff.querySelector(".handoff-wave i");
-const handoffPlay = handoff.querySelector("button");
 const player = document.querySelector("#player");
 const audio = document.querySelector("#demo-audio");
 const camera = demo.querySelector(".camera");
@@ -97,8 +92,9 @@ const tracks = [
 let trackIndex = 0;
 let queuedSeek;
 let playbackRequest = 0;
-// Match the installed app's current hover preference and its 100 ms leave grace.
-const hoverOpenDelay = 1000;
+// The app's 100 ms leave grace; the open delay is shorter than the app's default so the
+// page answers a pointer before it moves on.
+const hoverOpenDelay = 250;
 const hoverLeaveGrace = 100;
 let hoverTimer;
 let openedFromHover = false;
@@ -189,7 +185,6 @@ function syncPosition(position = queuedSeek ?? audio.currentTime) {
   drawWaveform(progress);
   const fill = `inset(0 ${(1 - progress) * 100}% 0 0)`;
   sleeve.style.setProperty("--display-fill", fill);
-  handoffMeter.style.clipPath = fill;
   displayExamples.style.setProperty("--display-fill", fill);
   seek.setAttribute("aria-valuetext", `${time(seconds)} of ${time(shownLength)}`);
   const { cues } = tracks[trackIndex];
@@ -271,8 +266,6 @@ function syncPlayback() {
   edgeUsed ||= playing;
   demo.dataset.playing = String(playing);
   transport.setAttribute("aria-label", playing ? "Pause demo audio" : "Play demo audio");
-  handoffPlay.setAttribute("aria-label", transport.getAttribute("aria-label"));
-  handoff.dataset.playing = String(playing);
   sleeveTransport.textContent = playing ? "Pause excerpt" : "Play excerpt";
   displayTransport.textContent = playing ? "Pause demo" : "Play demo";
   displayExamples.toggleAttribute("data-playing", playing);
@@ -498,9 +491,24 @@ function nearestInlineClip() {
   return nearest;
 }
 
+// Load a clip a screen ahead, so it is decoded before it has to play mid-scroll.
+function loadFeatureClip(clip) {
+  if (clip.hasAttribute("src")) return;
+  clip.preload = "auto";
+  clip.src = clip.dataset.src;
+}
+const clipLoader = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    // Skip the collapsed inline copies the desktop story hides behind its stage
+    if (!isIntersecting || target.offsetWidth < 2) continue;
+    loadFeatureClip(target.querySelector("video"));
+    clipLoader.unobserve(target);
+  }
+}, { rootMargin: "100% 0px" }) : null;
+
 function playFeatureClip(clip, restart) {
-  if (!clip.hasAttribute("src")) clip.src = clip.dataset.src;
-  else if (restart || clip.ended) clip.currentTime = 0;
+  loadFeatureClip(clip);
+  if (restart || clip.ended) clip.currentTime = 0;
   clip.play().catch(() => {});
 }
 
@@ -573,6 +581,7 @@ function observeClips(root) {
     });
     renderCue();
     clipObserver.observe(figure);
+    clipLoader?.observe(figure);
   }
 }
 
@@ -671,119 +680,19 @@ function revealSupportLink() {
   if (alias) target.scrollIntoView();
 }
 
-const hero = display.closest(".hero");
-const music = sleeve.closest(".music");
-const sleeveScreen = sleeve.querySelector(".selector-preview");
-const displayRows = [...displayExamples.querySelectorAll("figure")];
-let sceneFrame;
-let handoffOrigin;
-
-const clamp = value => Math.max(0, Math.min(1, value));
-function easeScene(value) {
-  const t = clamp(value);
-  return t * t * (3 - 2 * t);
-}
-
-function mixScene(from, to, progress) {
-  return from + (to - from) * progress;
-}
-
-function renderScenes() {
-  sceneFrame = undefined;
-  if (reducedMedia.matches) {
-    handoff.hidden = true;
-    handoffOrigin = undefined;
-    hero.removeAttribute("data-sequence");
-    music.removeAttribute("data-sequence");
-    return;
+// Sections rise in once as they arrive; transform and opacity only, so scrolling stays on the
+// compositor.
+const revealObserver = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    target.setAttribute("data-shown", "");
+    revealObserver.unobserve(target);
   }
-
-  const viewport = window.innerHeight;
-  const desktopDisplays = !phoneLayout.matches;
-  const playerBounds = player.getBoundingClientRect();
-  const to = sleeveNotch.getBoundingClientRect();
-  const deckArrival = phoneLayout.matches
-    ? easeScene((viewport * .94 - sleeveScreen.getBoundingClientRect().top) / (viewport * .24))
-    : 1;
-  const toolsArrival = easeScene((viewport * .98 - extras.getBoundingClientRect().top) / (viewport * .38));
-  const displayArrivals = displayRows.map((row, index) => {
-    const stagger = desktopDisplays ? index * 28 : 0;
-    return easeScene((viewport * .98 - row.getBoundingClientRect().top - stagger) / (viewport * .34));
-  });
-  const start = Math.max(16, scrollY + playerBounds.top - viewport * .19);
-  const end = scrollY + to.top - viewport * .73;
-  const progress = end > start ? clamp((scrollY - start) / (end - start)) : Number(scrollY > start);
-  const moving = !phoneLayout.matches && progress > 0 && progress < 1;
-  if (moving) handoffOrigin ??= demo.dataset.open === "true" ? player : camera;
-  else handoffOrigin = undefined;
-  const from = handoffOrigin === camera ? camera.getBoundingClientRect() : playerBounds;
-  const release = easeScene(progress / .08);
-
-  hero.toggleAttribute("data-sequence", moving);
-  music.toggleAttribute("data-sequence", moving);
-  hero.style.setProperty("--scene-zoom", easeScene(progress / .77));
-  music.style.setProperty("--scene-light", Math.sin((phoneLayout.matches ? deckArrival : progress) * Math.PI));
-  sleeveScreen.style.setProperty("--deck-arrival", deckArrival);
-  music.style.setProperty("--music-entry", easeScene(progress / .72));
-  music.style.setProperty("--tools-entry", toolsArrival);
-  if (music.dataset.theme !== display.dataset.theme) music.dataset.theme = display.dataset.theme;
-  extras.style.setProperty("--arrival", toolsArrival);
-  displayRows.forEach((row, index) => row.style.setProperty("--display-arrival", displayArrivals[index]));
-  handoff.hidden = !moving;
-  hero.style.setProperty("--notch-screen", moving ? 1 - release : 1);
-  sleeveNotch.style.setProperty("--notch-dock", moving ? easeScene((progress - .91) / .09) : 1);
-  if (!moving) return;
-
-  const middle = .49;
-  const outward = progress <= middle;
-  const t = outward
-    ? easeScene((progress - .08) / (middle - .08))
-    : easeScene((progress - middle) / (1 - middle));
-  const phone = window.innerWidth < 981;
-  const minWidth = Math.min(window.innerWidth - 44, phone ? 340 : 464);
-  const middleWidth = Math.max(from.width, minWidth);
-  const mobileSeam = phone
-    ? Math.min(hero.getBoundingClientRect().bottom + 10, to.top - 108, viewport * .62)
-    : 0;
-  const mid = {
-    left: (phone ? window.innerWidth / 2 : to.left + to.width / 2) - middleWidth / 2,
-    top: phone ? Math.max(viewport * .39, mobileSeam) : viewport * .46,
-    width: middleWidth,
-    height: phone ? 102 : 128,
-  };
-  const first = outward ? from : mid;
-  const last = outward ? mid : to;
-  const left = mixScene(first.left, last.left, t);
-  const top = mixScene(first.top, last.top, t);
-  handoff.style.transform = `translate3d(${left}px,${top}px,0)`;
-  handoff.style.width = `${mixScene(first.width, last.width, t)}px`;
-  handoff.style.height = `${mixScene(first.height, last.height, t)}px`;
-  handoff.style.setProperty("--handoff-radius", `${22 * Math.sin(Math.PI * progress)}px`);
-  handoff.style.setProperty("--handoff-alpha", release * (1 - easeScene((progress - .91) / .09)));
-  handoff.style.setProperty("--handoff-detail", easeScene(progress / .22) * (1 - easeScene((progress - .67) / .23)));
-  handoff.style.setProperty("--handoff-art", `${mixScene(outward ? Math.min(70, from.height * .45) : 68, outward ? 68 : 36, t)}px`);
-  if (handoff.dataset.theme !== display.dataset.theme) {
-    handoff.dataset.theme = display.dataset.theme;
-    handoffTitle.textContent = tracks[trackIndex].title;
-  }
+}, { rootMargin: "0px 0px -12% 0px" }) : null;
+for (const element of document.querySelectorAll("[data-reveal]")) {
+  if (revealObserver) revealObserver.observe(element);
+  else element.setAttribute("data-shown", "");
 }
-
-function queueScenes() {
-  if (!sceneFrame) sceneFrame = requestAnimationFrame(renderScenes);
-}
-
-handoffPlay.addEventListener("click", toggleAudio);
-window.addEventListener("scroll", queueScenes, { passive: true });
-window.addEventListener("resize", queueScenes);
-window.addEventListener("pageshow", queueScenes);
-reducedMedia.addEventListener("change", queueScenes);
-if ("MutationObserver" in window) {
-  const sceneState = new MutationObserver(queueScenes);
-  sceneState.observe(demo, { attributes: true, attributeFilter: ["data-open", "data-cover-flight"] });
-  sceneState.observe(display, { attributes: true, attributeFilter: ["data-theme"] });
-}
-document.fonts?.ready.then(queueScenes);
-queueScenes();
 
 const siteHeader = document.querySelector(".site-header");
 const chapterLinks = [...siteHeader.querySelectorAll("nav a")];

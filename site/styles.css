@@ -158,30 +158,24 @@ button { font: inherit; }
   clip-path: inset(0 0 0 0 round 0 0 22px 22px);
   pointer-events: auto;
 }
-@supports (backdrop-filter: blur(12px)) {
-  .demo-player { background: transparent; box-shadow: none; }
-  .demo-player::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background:
-      var(--native-glass-shade),
-      linear-gradient(color-mix(in srgb, var(--screen-top) 20%, transparent), color-mix(in srgb, var(--screen-top) 20%, transparent)),
-      rgb(13 11 17 / .36);
-    backdrop-filter: blur(11px) saturate(1.23) brightness(.76);
-    box-shadow: inset 0 -1px rgb(255 255 255 / .30), inset 0 -14px 21px -21px rgb(255 255 255 / .30);
-  }
+/* The app's Clear material, flattened: a live backdrop blur under an animating clip
+   re-renders every frame, and the shade is opaque black over the top third anyway. */
+.demo-player { background: transparent; box-shadow: none; }
+.demo-player::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    var(--native-glass-shade),
+    linear-gradient(170deg, color-mix(in srgb, var(--screen-top) 62%, #0d0b11), color-mix(in srgb, var(--screen-low) 48%, #0d0b11));
+  box-shadow: inset 0 -1px rgb(255 255 255 / .30), inset 0 -14px 21px -21px rgb(255 255 255 / .30);
 }
 @media (prefers-reduced-transparency: reduce) {
   .demo-player::before { display: none; }
-  .demo-player {
-    background: linear-gradient(#000 30%, color-mix(in srgb, var(--screen-top) 35%, #171418));
-    backdrop-filter: none;
-    box-shadow: none;
-  }
+  .demo-player { background: linear-gradient(#000 30%, color-mix(in srgb, var(--screen-top) 35%, #171418)); }
 }
 .demo[data-open="false"] .demo-player {
   clip-path: inset(0 calc((100% - var(--notch-compact)) / 2) calc(100% - var(--notch-closed-height)) round 0 0 9px 9px);
