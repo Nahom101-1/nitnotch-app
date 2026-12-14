@@ -116,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GitHubActionsWatcher.shared.start()
         UpcomingEvents.shared.start()
         UnreadWatcher.shared.start()
+        FestiveGreeter.shared.start()
         ShelfStateViewModel.shared.startExpiry()
         _ = Updates.shared
     }

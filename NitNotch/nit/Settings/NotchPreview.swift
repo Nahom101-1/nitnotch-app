@@ -12,6 +12,7 @@ import SwiftUI
 struct NotchPreview: View {
     @ObservedObject private var music = MusicManager.shared
     @Default(.motionIntensity) private var motion
+    @Default(.christmasTheme) private var christmasTheme
 
     var body: some View {
         let palette = music.ink
@@ -60,7 +61,11 @@ struct NotchPreview: View {
                     if hasSong {
                         LinearGradient(colors: [palette.background.opacity(0.9), .black], startPoint: .bottomLeading, endPoint: .topTrailing)
                     }
+                    if FestiveSeason.showsNow(enabled: christmasTheme) { SnowfallView(count: 14) }
                 }
+            }
+            .overlay(alignment: .bottom) {
+                if FestiveSeason.showsNow(enabled: christmasTheme) { FestiveLights().padding(.horizontal, 30) }
             }
             .clipShape(NotchShape(topCornerRadius: 8, bottomCornerRadius: 22))
             .animation(NitMotion.morph, value: palette)

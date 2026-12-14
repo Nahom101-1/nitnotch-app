@@ -26,6 +26,7 @@ struct ContentView: View {
     @Default(.enableGestures) private var gesturesOn
     @Default(.closeGestureEnabled) private var closeGestureOn
     @Default(.notchMaterial) private var material
+    @Default(.christmasTheme) private var christmasTheme
 
     @State private var isHovering = false
     @State private var hoverTask: Task<Void, Never>?
@@ -36,6 +37,7 @@ struct ContentView: View {
     @Namespace private var albumArtNamespace
 
     private var isOpen: Bool { vm.notchState == .open }
+    private var festive: Bool { FestiveSeason.showsNow(enabled: christmasTheme) }
     private var glyph: GlyphKind? { GlyphResolver.current(vm: vm) }
     private var glyphHeight: CGFloat { max(vm.effectiveClosedNotchHeight - 12, 14) }
 
@@ -75,7 +77,20 @@ struct ContentView: View {
             .padding(.horizontal, open ? (scaled ? cornerRadiusInsets.opened.top : cornerRadiusInsets.opened.bottom)
                                        : cornerRadiusInsets.closed.bottom)
             .padding([.horizontal, .bottom], open ? 12 : 0)
-            .background { CoverWash() }
+            .background {
+                ZStack {
+                    CoverWash()
+                    if festive && open { SnowfallView().transition(.opacity) }
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if festive && open {
+                    FestiveLights().padding(.horizontal, bottom + 10).padding(.bottom, 1).transition(.opacity)
+                }
+            }
+            .overlay {
+                if festive && open { SleighFlyby() }
+            }
             .clipShape(NotchShape(topCornerRadius: top, bottomCornerRadius: bottom, floating: vm.notchKind == .pill))
             .overlay {
                 // Glass catches the light along its edge (where there's glass to catch it)
@@ -88,6 +103,19 @@ struct ContentView: View {
                 // Seals a notch to the screen's edge; a pill floats free
                 if vm.notchKind != .pill {
                     Color.black.frame(height: 1).padding(.horizontal, top)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                // Snow hanging from the closed notch's edge
+                if festive && !open && vm.effectiveClosedNotchHeight > 0 {
+                    SnowCap()
+                        .fill(NitTheme.moon.opacity(0.92))
+                        .frame(height: 8)
+                        .padding(.horizontal, bottom + 2)
+                        .offset(y: 7)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
                 }
             }
             // Only the open notch casts a shadow; on the closed one it smudged the menu bar

@@ -65,6 +65,14 @@ struct LookSettings: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                Defaults.Toggle("Christmas", key: .christmasTheme)
+            } footer: {
+                Text("Snow, lights and a sleigh in the notch, from 1 December to 6 January.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             MoreOptions("look") {
                 notchSize
                 Section("Window") {
