@@ -33,7 +33,7 @@ jobs:
       NITNOTCH_TEAM_ID: ${{ vars.NITNOTCH_TEAM_ID }}
       NITNOTCH_GITHUB_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
