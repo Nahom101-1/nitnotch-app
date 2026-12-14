@@ -23,58 +23,30 @@
 .js:root[data-scheme="dark"] .compatibility .phone-selectors { background: #2d2530; }
 
 .appearance:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--muted);
-}
-.appearance svg { flex: none; pointer-events: none; }
-.appearance input {
-  --dial: #25202b;
-  --dial-shine: #60566c;
-  appearance: none;
-  inline-size: 34px;
-  block-size: 44px;
-  margin: 0;
-  background: none;
-  cursor: ew-resize;
-}
-[data-scheme="dark"] .appearance input { --dial: #302331; --dial-shine: #864d69; }
-.appearance input::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 9px;
-  background: var(--line);
-}
-.appearance input::-moz-range-track {
-  height: 4px;
-  border-radius: 9px;
-  background: var(--line);
-}
-.appearance input::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border: 1px solid var(--dial-shine);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: radial-gradient(circle, #ffd3e0 0 1px, #c5688d 1.4px 2.6px, transparent 3px), repeating-radial-gradient(var(--dial) 0 1px, var(--dial-shine) 1px 1.6px);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
 }
-.appearance input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--dial-shine);
-  border-radius: 50%;
-  background: radial-gradient(circle, #ffd3e0 0 1px, #c5688d 1.4px 2.6px, transparent 3px), repeating-radial-gradient(var(--dial) 0 1px, var(--dial-shine) 1px 1.6px);
+.appearance:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.appearance svg { grid-area: 1 / 1; pointer-events: none; }
+.appearance-moon, [aria-pressed="true"] > .appearance-sun { opacity: 0; transform: rotate(-70deg) scale(.6); }
+[aria-pressed="true"] > .appearance-moon { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .appearance svg { transition: opacity 180ms ease-out, transform var(--native-quick-time, 300ms) var(--native-quick-spring, cubic-bezier(.22,1,.36,1)); }
 }
-.appearance input:focus-visible { outline: var(--ring); outline-offset: -2px; border-radius: 6px; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-old(root) { z-index: 0; }
 ::view-transition-new(root) { z-index: 1; }
 @media (max-width: 380px) {
   .site-header nav { gap: 7px; }
-  .appearance { gap: 1px; }
-  .appearance svg { width: 11px; }
 }
 
 /* The menu and panel extend from the edge of the screen, including the virtual notch. */

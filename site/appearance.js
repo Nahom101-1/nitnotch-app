@@ -11,38 +11,31 @@
   root.dataset.scheme = preferredScheme();
 
   document.addEventListener("DOMContentLoaded", () => {
-    const control = document.querySelector(".appearance");
-    const fader = control.querySelector("input");
+    const button = document.querySelector(".appearance");
     let activeTransition;
-    let pointerInput = false;
     const reflect = (scheme) => {
       root.dataset.scheme = scheme;
-      fader.value = scheme === "dark" ? "1" : "0";
-      fader.setAttribute("aria-valuetext", scheme === "dark" ? "Dark" : "Light");
+      button.setAttribute("aria-pressed", String(scheme === "dark"));
     };
     reflect(preferredScheme());
-    control.hidden = false;
+    button.hidden = false;
     system.addEventListener("change", () => {
       if (!preference) reflect(preferredScheme());
     });
 
-    fader.addEventListener("pointerdown", () => { pointerInput = true; });
-    fader.addEventListener("keydown", () => { pointerInput = false; });
-    fader.addEventListener("pointercancel", () => { pointerInput = false; });
-    fader.addEventListener("change", () => {
-      const scheme = fader.value === "1" ? "dark" : "light";
-      const animate = pointerInput && !reducedMotion.matches && document.startViewTransition;
-      pointerInput = false;
+    button.addEventListener("click", (event) => {
+      const scheme = root.dataset.scheme === "dark" ? "light" : "dark";
       preference = scheme;
       try { localStorage.setItem(key, scheme); } catch {}
       activeTransition?.skipTransition();
-      if (!animate) {
+      if (reducedMotion.matches || !document.startViewTransition || event.detail === 0) {
         reflect(scheme);
         return;
       }
 
-      const bounds = fader.getBoundingClientRect();
-      const x = scheme === "dark" ? bounds.right - 7 : bounds.left + 7;
+      // The new scheme spreads from the button
+      const bounds = button.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2;
       const y = bounds.top + bounds.height / 2;
       const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
       const transition = document.startViewTransition(() => reflect(scheme));
@@ -52,7 +45,7 @@
         { clipPath: `circle(${radius}px at ${x}px ${y}px)` },
       ], {
         pseudoElement: "::view-transition-new(root)",
-        duration: 440,
+        duration: 420,
         easing: "cubic-bezier(.22, 1, .36, 1)",
         fill: "both",
       }), () => {});
