@@ -245,58 +245,6 @@
   margin-top: clamp(16px, 2.4vw, 34px);
 }
 .display-examples figure { margin: 0; }
-.display-screen {
-  position: relative;
-  --display-inset: 28%;
-  --display-top: 5%;
-  --display-height: 16%;
-}
-.display-examples img { display: block; width: 100%; height: auto; }
-.display-screen:is(.display-screen--built-in, .display-screen--cutout)::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: 13%;
-  left: 50%;
-  width: clamp(5px, .5vw, 8px);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px solid #444153;
-  background: radial-gradient(circle at 40% 34%, #677e9f, #151522 52%);
-  pointer-events: none;
-}
-.display-screen--flat { --display-top: 3%; --display-height: 14%; }
-.display-screen--cutout { --display-inset: 36%; --display-top: 6.4%; --display-height: 15%; }
-.display-playing {
-  position: absolute;
-  inset: var(--display-top) var(--display-inset) auto;
-  height: var(--display-height);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  opacity: 0;
-}
-.display-examples[data-playing] .display-playing { opacity: 1; }
-.display-cover {
-  height: 100%;
-  aspect-ratio: 1;
-  border-radius: 2px;
-  background: var(--cover-image) center / cover;
-}
-.display-meter {
-  position: relative;
-  width: 40%;
-  height: 43%;
-  background: repeating-linear-gradient(90deg, #ffffff70 0 2px, transparent 2px 4px);
-}
-.display-meter::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, #ffd0e1 0 2px, transparent 2px 4px);
-  clip-path: var(--display-fill, inset(0 100% 0 0));
-}
 .display-examples figcaption { display: grid; gap: 3px; margin-bottom: 9px; }
 .display-examples strong { font-size: var(--small); }
 .display-examples figcaption span { color: var(--muted); font-size: var(--small); }
@@ -542,11 +490,7 @@
     transform: translateY(calc((1 - var(--display-arrival, 1)) * var(--reveal-distance)));
     clip-path: inset(0 0 calc((1 - var(--display-arrival, 1)) * 62%) round 9px);
   }
-  .display-screen:focus-within {
-    transform: none;
-    clip-path: none;
-  }
-  .display-playing { transition: opacity 140ms ease-out; }
+  .display-screen:has(.display-preview:focus-visible) { clip-path: none; }
 }
 @media (max-width: 980px) and (prefers-reduced-motion: no-preference) {
   .js .music { padding-top: 92px; }
@@ -681,26 +625,16 @@
 .save-lyric:disabled { opacity: .62; cursor: default; }
 .save-result { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tray-card {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: center;
-  gap: 11px;
-  width: min(100%, 325px);
-  padding: 7px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--screen-low) 58%, var(--room));
-  color: #fff4f5;
   transform-origin: top left;
   --ring: 2px solid var(--track-progress);
 }
 .tray-card[hidden] { display: none; }
-.tray-card img { width: 64px; height: 64px; object-fit: cover; border-radius: 5px; }
-.tray-card blockquote { margin: 0; font: italic 400 1.2rem/1.08 Instrument, Georgia, serif; }
-.tray-card small { display: block; margin-top: 4px; font-size: .71rem; color: var(--room-light); }
 
 .display-preview {
   position: absolute;
-  inset: 0;
+  inset: auto 0 0 auto;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -718,55 +652,6 @@
 }
 .display-preview:is(:hover, :focus-visible, [aria-pressed="true"]) svg { background: #1b1327; }
 .display-preview:focus-visible { outline-offset: -2px; }
-@media (max-width: 620px) {
-  .display-preview {
-    inset: auto 0 0 auto;
-    width: 44px;
-    height: 44px;
-  }
-}
-.display-playing {
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 0 0 10px 10px;
-  background: #09080c;
-}
-.display-screen--cutout .display-playing { border-radius: 999px; }
-.display-playing::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  opacity: 0;
-  background: linear-gradient(#07060a 18%, var(--screen-low));
-}
-.display-screen:has(.display-preview[aria-pressed="true"]) {
-  --display-height: 57%;
-  --display-inset: 20%;
-}
-.display-screen--cutout:has(.display-preview[aria-pressed="true"]) {
-  --display-inset: 23%;
-}
-.display-screen:has(.display-preview[aria-pressed="true"]) .display-playing {
-  padding: 0 7px;
-  opacity: 1;
-}
-.display-screen:has(.display-preview[aria-pressed="true"]) .display-playing::before { opacity: 1; }
-.display-screen:has(.display-preview[aria-pressed="true"]) .display-cover { height: 62%; }
-
-@media (hover: hover) {
-  .display-examples:not(:has(.display-preview[aria-pressed="true"])) .display-screen:hover {
-    --display-height: 57%;
-    --display-inset: 20%;
-  }
-  .display-examples:not(:has(.display-preview[aria-pressed="true"])) .display-screen:hover .display-playing {
-    padding: 0 7px;
-    opacity: 1;
-  }
-  .display-examples:not(:has(.display-preview[aria-pressed="true"])) .display-screen:hover .display-playing::before { opacity: 1; }
-  .display-examples:not(:has(.display-preview[aria-pressed="true"])) .display-screen:hover .display-cover { height: 62%; }
-}
-
 @media (min-width: 920px) {
   .extras[data-scroll-active] .utility:is([data-utility="selfies"],[data-utility="tray"]) { row-gap: 7px; }
   .extras[data-scroll-active] .utility:is([data-utility="selfies"],[data-utility="tray"]) p { margin-top: 0; }
@@ -783,10 +668,6 @@
   @keyframes edge-arrive { from { opacity: 0; transform: translate(-50%, -9px); } }
   .edge-controls:not([hidden]) { animation: edge-open 170ms ease-out both; }
   @keyframes edge-open { from { opacity: 0; } }
-  .display-playing {
-    transition: opacity 210ms ease-out, height 210ms cubic-bezier(.22,1,.36,1), inset-inline 210ms cubic-bezier(.22,1,.36,1);
-  }
-  .display-playing::before { transition: opacity 210ms ease-out; }
   .native-clip[data-clip-playing] .clip-progress { background: #ffffff4a; }
   [data-utility="tray"] .native-clip[data-clip-playing] .clip-button { animation: tool-settle 240ms ease-out 1 both; }
   [data-utility="meeting"] .native-clip[data-clip-playing] .clip-button { animation: meeting-arrive 340ms ease-out 1 both; }

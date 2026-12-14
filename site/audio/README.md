@@ -1,11 +1,9 @@
-# NitNotch demo music
+# Music demo credits
 
-All three recordings use [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Previews are cut from the released recordings and faded at the ends. The song-specific links identify the source and artist. The preview shows brief cues for vocal clips, using timestamps relative to the start of each excerpt.
+Music by Josh Woodward. The website uses 22-second excerpts with fades and resized album artwork.
 
-| Recording | Artist | Source offset | Excerpt |
-|---|---|---:|---:|
-| [Departures](https://freemusicarchive.org/music/Portrayal/to-the-black-sea/departures/) | Portrayal | 00:33.4 | 19.2 s |
-| [Sweet Relief](https://freemusicarchive.org/music/pamela-yuen/indie-chillout/sweet-relief/) | Pamela Yuen | 00:08.0 | 19.8 s |
-| [Lied für Dich](https://freemusicarchive.org/music/torsten-torsten/arbeit-oder-liebe/lied-fur-dich/) | Torsten Torsten | 00:38.0 | 19.5 s |
-
-The tracks’ waveform bars use 48 RMS measurements decoded from these exported previews. The Departures excerpt uses line timings cross-referenced against [the synchronized recording transcript](https://www.lyricdown.com/lrc/portrayal-departures-13350162). Lied für Dich uses local alignment with the lyrics in the artist’s Free Music Archive listing. Sweet Relief is instrumental.
+| Excerpt | Recording | Cover |
+| --- | --- | --- |
+| Swansong (0:34–0:56) | [Original](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Breadcrumbs_-_01_-_Swansong.ogg), [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | [Breadcrumbs](https://commons.wikimedia.org/wiki/File:Breadcrumbs_(album).jpg), Josh Woodward, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Let It In (0:00–0:22) | [Original](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Ashes_-_01_-_Let_It_In.ogg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [Ashes](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Ashes_-_cover.jpg), artwork by [Luana Silense](https://freemusicarchive.org/music/Josh_Woodward/Ashes), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Good to Go (0:20–0:42) | [Original](https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_2_-_07_-_Good_To_Go.ogg), [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) | [The Simple Life](https://commons.wikimedia.org/wiki/File:Josh_Wooward_-_The_Simple_Life.jpg), Josh Woodward, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) |

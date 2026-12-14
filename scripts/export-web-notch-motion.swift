@@ -6,7 +6,7 @@ struct ExportWebNotchMotion {
     static func main() throws {
         let source = try String(contentsOfFile: "NitNotch/nit/Theme/NitMotion.swift", encoding: .utf8)
         print("/* Generated from NitMotion.swift by scripts/export-web-notch-motion.swift. */")
-        print("@supports (transition-timing-function: linear(0, 1)) {\n  .demo {")
+        print("@supports (transition-timing-function: linear(0, 1)) {\n  :root {")
 
         for name in ["open", "close", "morph"] {
             let pattern = #/static var (\w+): Animation \{ resolve\(\.spring\(response: ([\d.]+), dampingFraction: ([\d.]+)\)\) \}/#

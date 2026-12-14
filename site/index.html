@@ -13,11 +13,13 @@
   <meta property="og:image:alt" content="The NitNotch music player open in the MacBook notch">
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/icon.png">
+  <script src="appearance.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="notch-shape.css">
   <link rel="stylesheet" href="notch-motion.css">
   <link rel="stylesheet" href="notch-glass.css">
   <link rel="stylesheet" href="listening-room.css">
+  <link rel="stylesheet" href="fidelity.css">
   <script src="app.js" defer></script>
 </head>
 <body id="top">
@@ -29,6 +31,11 @@
         <a class="nav-section" href="#music">Music</a>
         <a href="#extras">Tools</a>
         <a class="nav-section" href="#displays">Displays</a>
+        <label class="appearance" hidden>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><path d="M8 1v2m0 10v2M1 8h2m10 0h2M3 3l1.4 1.4m7.2 7.2L13 13M13 3l-1.4 1.4m-7.2 7.2L3 13"/></svg>
+          <input type="range" min="0" max="1" step="1" aria-label="Page appearance" aria-valuetext="Light">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M13.8 9.1a5.8 5.8 0 0 1-6.9-6.9 5.8 5.8 0 1 0 6.9 6.9Z"/></svg>
+        </label>
         <a class="nav-install" href="#install">Download</a>
       </nav>
     </div>
@@ -54,7 +61,7 @@
         <div class="laptop">
           <div class="bezel">
             <div class="screen">
-              <div class="wallpaper" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div class="wallpaper" aria-hidden="true"></div><div class="desktop-menu" aria-hidden="true"></div>
               <div class="demo" data-open="true" data-playing="false" data-intro>
                 <noscript><img class="demo-poster" src="img/real/open-player.png" alt="NitNotch open at the camera notch" width="1160" height="428"></noscript>
                 <div class="demo-player enhanced" id="player" role="group" aria-label="NitNotch demo player">
@@ -73,8 +80,8 @@
                   <div class="player-head">
                     <div class="player-art" aria-hidden="true"><i class="player-record"></i><i class="player-cover"></i></div>
                     <div class="player-track">
-                      <span class="player-title" id="player-title">Departures</span>
-                      <span class="demo-label" id="player-artist">Portrayal</span>
+                      <span class="player-title" id="player-title">Swansong</span>
+                      <span class="demo-label" id="player-artist">Josh Woodward</span>
                     </div>
                   </div>
                   <div class="player-reading" aria-hidden="true">
@@ -84,9 +91,9 @@
                     <time id="elapsed" datetime="PT0S" aria-hidden="true">0:00</time>
                     <div class="scrubber">
                       <canvas id="waveform" width="220" height="16" aria-hidden="true"></canvas>
-                      <input id="seek" type="range" min="0" max="19.2" value="0" step="0.1" aria-label="Playback position" aria-valuetext="0:00">
+                      <input id="seek" type="range" min="0" max="22" value="0" step="0.1" aria-label="Playback position" aria-valuetext="0:00">
                     </div>
-                    <time id="duration" datetime="PT19S" aria-hidden="true">0:19</time>
+                    <time id="duration" datetime="PT22S" aria-hidden="true">−0:22</time>
                   </div>
                   <div class="player-controls">
                     <button class="skip-track previous" type="button" aria-label="Previous track"><span aria-hidden="true"></span></button>
@@ -95,7 +102,7 @@
                   </div>
                   <div class="notch-footer">
                     <span class="footer-lyric" aria-hidden="true"></span>
-                    <a class="track-link" href="https://freemusicarchive.org/music/Portrayal/to-the-black-sea/departures/" aria-label="Open track source" title="Open track source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4m-5 7-2 2a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 4a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-2 2"/></svg></a>
+                    <a class="track-link" href="https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Breadcrumbs_-_01_-_Swansong.ogg" aria-label="Open track source" title="Open track source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4m-5 7-2 2a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 4a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-2 2"/></svg></a>
                     <button class="lyrics-toggle" type="button" aria-label="Lyrics" title="Lyrics">
                       <span class="show-words"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11h-8l-4 3v-3H4zM8 9h2m4 0h2m-8 3h8"/></svg></span><span class="show-player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="16" cy="16" rx="3" ry="2"/></svg></span>
                     </button>
@@ -105,15 +112,15 @@
                 <button class="camera enhanced" type="button" aria-label="Close notch player" aria-expanded="true" aria-controls="player">
                   <span class="camera-glass" aria-hidden="true"></span>
                   <span class="compact-cover" aria-hidden="true"></span>
-                  <span class="compact-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <span class="compact-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
                   <span class="compact-peek" aria-hidden="true">
-                    <span class="peek-track"><strong>Departures</strong> <span>Portrayal</span></span>
+                    <span class="peek-track"><strong>Swansong</strong> <span>Josh Woodward</span></span>
                     <span class="peek-progress"><i></i></span>
                   </span>
                 </button>
               </div>
-              <p class="screen-lyric">I was right this time</p>
-              <audio id="demo-audio" preload="none" src="audio/departures.mp3"></audio>
+              <p class="screen-lyric">I never thought I'd see the day</p>
+              <audio id="demo-audio" preload="none" src="audio/swansong.mp3"></audio>
             </div>
           </div>
           <div class="laptop-lip" aria-hidden="true"></div>
@@ -138,21 +145,28 @@
       </div>
       <div class="record-selector" id="sleeve" data-theme="velvet">
         <div class="selector-preview" aria-hidden="true">
-          <div class="selector-notch"><i></i><span><b></b></span></div>
+          <div class="selector-notch showcase-player">
+            <i class="showcase-art"></i>
+            <div class="showcase-info">
+              <strong class="showcase-title">Swansong</strong>
+              <small class="showcase-artist">Josh Woodward</small>
+              <div class="showcase-wave"><b></b></div>
+            </div>
+          </div>
         </div>
         <div class="selector-content">
           <div class="tracks enhanced" role="group" aria-label="Choose a track">
-            <button type="button" data-track="velvet" aria-label="Departures" aria-pressed="true">
-              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/velvet.png" width="44" height="44" alt="" loading="lazy"></span>
-              <span><strong>Departures</strong><small>Portrayal</small></span>
+            <button type="button" data-track="velvet" aria-label="Swansong" aria-pressed="true">
+              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/velvet.webp" width="44" height="44" alt="" loading="lazy"></span>
+              <span><strong>Swansong</strong><small>Josh Woodward</small></span>
             </button>
-            <button type="button" data-track="tide" aria-label="Sweet Relief" aria-pressed="false">
-              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/tide.png" width="44" height="44" alt="" loading="lazy"></span>
-              <span><strong>Sweet Relief</strong><small>Pamela Yuen</small></span>
+            <button type="button" data-track="tide" aria-label="Let It In" aria-pressed="false">
+              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/tide.webp" width="44" height="44" alt="" loading="lazy"></span>
+              <span><strong>Let It In</strong><small>Josh Woodward</small></span>
             </button>
-            <button type="button" data-track="green" aria-label="Lied für Dich" aria-pressed="false">
-              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/green.png" width="44" height="44" alt="" loading="lazy"></span>
-              <span><strong>Lied für Dich</strong><small>Torsten Torsten</small></span>
+            <button type="button" data-track="green" aria-label="Good to Go" aria-pressed="false">
+              <span class="track-sleeve" aria-hidden="true"><img src="img/demo-covers/green.webp" width="44" height="44" alt="" loading="lazy"></span>
+              <span><strong>Good to Go</strong><small>Josh Woodward</small></span>
             </button>
           </div>
           <button class="sleeve-play enhanced" id="play-excerpt" type="button">Play excerpt</button>
@@ -160,11 +174,12 @@
       </div>
       <details class="music-credits" id="music-credits">
         <summary>Music credits</summary>
-        <p>Edited excerpts under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
-          <a href="https://freemusicarchive.org/music/Portrayal/to-the-black-sea/departures/">Portrayal</a>,
-          <a href="https://freemusicarchive.org/music/pamela-yuen/indie-chillout/sweet-relief/">Pamela Yuen</a>,
-          <a href="https://freemusicarchive.org/music/torsten-torsten/arbeit-oder-liebe/lied-fur-dich/">Torsten Torsten</a>.
-        </p>
+        <p>22-second excerpts by Josh Woodward. Audio trimmed and faded. Covers resized.</p>
+        <ul>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Breadcrumbs_-_01_-_Swansong.ogg">Swansong</a> · <a href="https://commons.wikimedia.org/wiki/File:Breadcrumbs_(album).jpg">Cover</a> · <a href="https://creativecommons.org/licenses/by/3.0/us/">CC BY 3.0 US</a> recording, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> cover</li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Ashes_-_01_-_Let_It_In.ogg">Let It In</a> · <a href="https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Ashes_-_cover.jpg">Cover</a>, artwork by Luana Silense · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_2_-_07_-_Good_To_Go.ogg">Good to Go</a> · <a href="https://commons.wikimedia.org/wiki/File:Josh_Wooward_-_The_Simple_Life.jpg">Cover</a> · <a href="https://creativecommons.org/licenses/by/3.0/us/">CC BY 3.0 US</a></li>
+        </ul>
       </details>
     </section>
 
@@ -187,11 +202,11 @@
             </button>
             <span class="save-result" role="status"></span>
             <figure class="utility-edge native-clip">
-              <img src="media/recorded-selfie.jpg" width="960" height="366" alt="Lyric selfie with a sample portrait and the lyric So the city could hear us sing" loading="lazy">
-              <video data-src="media/selfie-match.mp4" width="960" height="366" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <img src="media/native-selfie.webp" width="1240" height="492" alt="Lyric selfie with a sample portrait and the lyric So the city could hear us sing" loading="lazy">
+              <video data-src="media/native-selfie.mp4" poster="media/native-selfie.webp" width="1240" height="492" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
               <figcaption class="clip-cue" hidden>
                 <span class="clip-progress" aria-hidden="true"><i></i></span>
-                <button class="clip-button" type="button"><i class="clip-symbol" aria-hidden="true"></i></button>
+                <button class="clip-button" type="button" aria-label="Play Lyric Selfies clip"><i class="clip-symbol" aria-hidden="true"></i></button>
 
               </figcaption>
             </figure>
@@ -200,16 +215,21 @@
             <h3>Clipboard and Tray</h3>
             <p>Saved clips and files, ready to drag.</p>
             <div class="tray-card" data-theme="velvet" tabindex="-1" aria-label="Saved lyric card" role="group" hidden>
-              <img src="img/real/demo-portrait.jpg" alt="Sample portrait" width="216" height="216" loading="lazy">
-              <div><blockquote></blockquote><small></small></div>
+              <div class="selfie-print">
+                <img src="img/real/selfie-portrait.webp" alt="" width="768" height="576" loading="lazy">
+                <span class="selfie-sleeve" aria-hidden="true"></span>
+                <blockquote></blockquote>
+              </div>
+              <span class="tray-label">Lyric Selfie</span>
+              <small class="tray-track"></small>
+              <span class="tray-age" aria-hidden="true">Now</span>
             </div>
             <figure class="utility-edge native-clip">
-              <img src="media/recorded-tray.jpg" width="960" height="366" alt="NitNotch Tray opens to a sample clipboard item, notes and a saved selfie" loading="lazy">
-              <img class="clip-match-still" src="media/tray-match-entry.jpg" width="960" height="366" alt="" loading="lazy">
-              <video data-src="media/tray-match.mp4" width="960" height="366" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <img src="media/native-tray.webp" width="1240" height="492" alt="NitNotch Tray opens to a saved selfie, a link and two clipboard items" loading="lazy">
+              <video data-src="media/native-tray.mp4" poster="media/native-tray.webp" width="1240" height="492" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
               <figcaption class="clip-cue" hidden>
                 <span class="clip-progress" aria-hidden="true"><i></i></span>
-                <button class="clip-button" type="button"><i class="clip-symbol" aria-hidden="true"></i></button>
+                <button class="clip-button" type="button" aria-label="Play Clipboard and Tray clip"><i class="clip-symbol" aria-hidden="true"></i></button>
 
               </figcaption>
             </figure>
@@ -218,11 +238,11 @@
             <h3>Meeting reminders</h3>
             <p>Check your camera and lighting before you join.</p>
             <figure class="utility-edge native-clip">
-              <img src="media/recorded-meeting.jpg" width="960" height="366" alt="A Design Review reminder expands into the pre-call camera and lighting check" loading="lazy">
-              <video data-src="media/story-meeting.mp4" width="960" height="366" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <img src="media/native-meeting.webp" width="1240" height="492" alt="A Design Review reminder expands into the pre-call camera and lighting check" loading="lazy">
+              <video data-src="media/native-meeting.mp4" poster="media/native-meeting.webp" width="1240" height="492" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
               <figcaption class="clip-cue" hidden>
                 <span class="clip-progress" aria-hidden="true"><i></i></span>
-                <button class="clip-button" type="button"><i class="clip-symbol" aria-hidden="true"></i></button>
+                <button class="clip-button" type="button" aria-label="Play Meeting reminders clip"><i class="clip-symbol" aria-hidden="true"></i></button>
 
               </figcaption>
             </figure>
@@ -231,11 +251,11 @@
             <h3>Focus timer</h3>
             <p>A countdown that stays in view.</p>
             <figure class="utility-edge native-clip">
-              <img src="media/recorded-timer.jpg" width="760" height="154" alt="A 15-minute focus countdown runs inside the notch" loading="lazy">
-              <video data-src="media/story-timer.mp4" width="760" height="154" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
+              <img src="media/native-timer.webp" width="1240" height="224" alt="A 15-minute focus countdown runs inside the notch" loading="lazy">
+              <video data-src="media/native-timer.mp4" poster="media/native-timer.webp" width="1240" height="224" muted playsinline preload="none" aria-hidden="true" disablepictureinpicture></video>
               <figcaption class="clip-cue" hidden>
                 <span class="clip-progress" aria-hidden="true"><i></i></span>
-                <button class="clip-button" type="button"><i class="clip-symbol" aria-hidden="true"></i></button>
+                <button class="clip-button" type="button" aria-label="Play Focus timer clip"><i class="clip-symbol" aria-hidden="true"></i></button>
 
               </figcaption>
             </figure>
@@ -259,10 +279,17 @@
         <figure>
           <figcaption><strong>Built-in notch</strong><span>Extends the camera housing.</span></figcaption>
           <div class="display-screen display-screen--built-in">
-            <img src="img/real/display-built-in.png" width="840" height="240" alt="Black notch attached to the screen edge, extending below the menu bar" loading="lazy">
-            <div class="display-playing" aria-hidden="true">
-              <span class="display-cover"></span>
-              <span class="display-meter"></span>
+            <div class="display-hardware" aria-hidden="true">
+              <span class="compact-cover"></span>
+              <span class="compact-meter"><i></i><i></i><i></i><i></i><i></i></span>
+              <div class="display-playing showcase-player" aria-hidden="true">
+                <i class="showcase-art"></i>
+                <div class="showcase-info">
+                  <strong class="showcase-title">Swansong</strong>
+                  <small class="showcase-artist">Josh Woodward</small>
+                  <div class="showcase-wave"><b></b></div>
+                </div>
+              </div>
             </div>
             <button type="button" class="display-preview enhanced" aria-label="Preview built-in notch" aria-pressed="false"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4H16v4.5M16 4l-5 5M8.5 16H4v-4.5M4 16l5-5"/></svg></button>
           </div>
@@ -270,10 +297,17 @@
         <figure>
           <figcaption><strong>Virtual notch</strong><span>Adds a notch to a flat display.</span></figcaption>
           <div class="display-screen display-screen--flat">
-            <img src="img/real/display-flat.png" width="840" height="240" alt="Virtual notch flush with the bottom of the menu bar" loading="lazy">
-            <div class="display-playing" aria-hidden="true">
-              <span class="display-cover"></span>
-              <span class="display-meter"></span>
+            <div class="display-hardware" aria-hidden="true">
+              <span class="compact-cover"></span>
+              <span class="compact-meter"><i></i><i></i><i></i><i></i><i></i></span>
+              <div class="display-playing showcase-player" aria-hidden="true">
+                <i class="showcase-art"></i>
+                <div class="showcase-info">
+                  <strong class="showcase-title">Swansong</strong>
+                  <small class="showcase-artist">Josh Woodward</small>
+                  <div class="showcase-wave"><b></b></div>
+                </div>
+              </div>
             </div>
             <button type="button" class="display-preview enhanced" aria-label="Preview virtual notch" aria-pressed="false"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4H16v4.5M16 4l-5 5M8.5 16H4v-4.5M4 16l5-5"/></svg></button>
           </div>
@@ -281,10 +315,17 @@
         <figure>
           <figcaption><strong>Floating pill</strong><span>Sits around the camera cutout.</span></figcaption>
           <div class="display-screen display-screen--cutout">
-            <img src="img/real/display-cutout.png" width="840" height="240" alt="Rounded black pill separated from the edge by a visible gap" loading="lazy">
-            <div class="display-playing" aria-hidden="true">
-              <span class="display-cover"></span>
-              <span class="display-meter"></span>
+            <div class="display-hardware" aria-hidden="true">
+              <span class="compact-cover"></span>
+              <span class="compact-meter"><i></i><i></i><i></i><i></i><i></i></span>
+              <div class="display-playing showcase-player" aria-hidden="true">
+                <i class="showcase-art"></i>
+                <div class="showcase-info">
+                  <strong class="showcase-title">Swansong</strong>
+                  <small class="showcase-artist">Josh Woodward</small>
+                  <div class="showcase-wave"><b></b></div>
+                </div>
+              </div>
             </div>
             <button type="button" class="display-preview enhanced" aria-label="Preview floating pill" aria-pressed="false"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4H16v4.5M16 4l-5 5M8.5 16H4v-4.5M4 16l5-5"/></svg></button>
           </div>

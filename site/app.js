@@ -19,7 +19,10 @@ const demo = document.querySelector(".demo");
 const display = document.querySelector("#hero-display");
 const sleeve = document.querySelector("#sleeve");
 const sleeveNotch = sleeve.querySelector(".selector-notch");
-const sleeveProgress = sleeve.querySelector(".selector-notch b");
+const previewTracks = [...document.querySelectorAll(".showcase-player")].map((preview) => ({
+  title: preview.querySelector(".showcase-title"),
+  artist: preview.querySelector(".showcase-artist"),
+}));
 const handoff = document.querySelector(".notch-handoff");
 const handoffTitle = handoff.querySelector("strong");
 const handoffMeter = handoff.querySelector(".handoff-wave i");
@@ -32,10 +35,11 @@ const compactCover = camera.querySelector(".compact-cover");
 const peekTitle = camera.querySelector(".peek-track strong");
 const peekArtist = camera.querySelector(".peek-track span");
 const peekProgress = camera.querySelector(".peek-progress i");
-const meterBars = [...camera.querySelectorAll(".compact-meter i")];
 const transport = player.querySelector(".transport");
 const sleeveTransport = document.querySelector("#play-excerpt");
 const displayExamples = document.querySelector(".display-examples");
+const displayScreens = [...displayExamples.querySelectorAll(".display-screen")];
+const compactMeters = [...document.querySelectorAll(".compact-meter")];
 const displayTransport = document.querySelector("#display-play");
 const playerArtist = document.querySelector("#player-artist");
 const lyricsToggle = player.querySelector(".lyrics-toggle");
@@ -64,34 +68,30 @@ const saveResult = document.querySelector(".save-result");
 const tracks = [
   {
     key: "velvet",
-    file: "departures.mp3",
-    source: "https://freemusicarchive.org/music/Portrayal/to-the-black-sea/departures/",
-    title: "Departures",
-    artist: "Portrayal",
-    duration: 19.2,
-    nextLyric: "Extract your fallacy with gold",
-    cues: [[2.25, "I was right this time"], [5.8, "As personality unfolds"], [9.73, ""]],
-    waveform: [12, 13, 13, 12, 12, 13, 13, 12, 12, 11, 11, 13, 11, 12, 12, 13, 13, 12, 13, 12, 13, 13, 13, 12, 12, 13, 12, 13, 13, 12, 12, 11, 12, 12, 13, 11, 12, 12, 13, 13, 12, 12, 12, 13, 12, 12, 11, 7],
+    file: "swansong.mp3",
+    source: "https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Breadcrumbs_-_01_-_Swansong.ogg",
+    title: "Swansong",
+    artist: "Josh Woodward",
+    duration: 22,
+    cues: [[1.2, "I never thought I'd see the day"], [4.8, "I thought that I had finally moved along"], [14, "This is not where I belong"]],
   },
   {
     key: "tide",
-    file: "sweet-relief.mp3",
-    source: "https://freemusicarchive.org/music/pamela-yuen/indie-chillout/sweet-relief/",
-    title: "Sweet Relief",
-    artist: "Pamela Yuen",
-    duration: 19.8,
-    cues: [],
-    waveform: [12, 12, 9, 9, 9, 9, 10, 11, 12, 11, 12, 12, 12, 12, 11, 11, 13, 12, 12, 10, 9, 9, 8, 9, 10, 13, 12, 12, 9, 10, 10, 9, 11, 12, 12, 13, 11, 10, 9, 10, 10, 13, 13, 12, 11, 11, 10, 7],
+    file: "let-it-in.mp3",
+    source: "https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_Ashes_-_01_-_Let_It_In.ogg",
+    title: "Let It In",
+    artist: "Josh Woodward",
+    duration: 22,
+    cues: [[1.3, "It starts with an itch and a tingle"], [9.2, "My legs won’t let me stand"]],
   },
   {
     key: "green",
-    file: "lied-fur-dich.mp3",
-    source: "https://freemusicarchive.org/music/torsten-torsten/arbeit-oder-liebe/lied-fur-dich/",
-    title: "Lied für Dich",
-    artist: "Torsten Torsten",
-    duration: 19.5,
-    cues: [[1.16, "Ich schreib heut nur ein Lied für Dich"], [7.94, "Ein Lied"], [15.7, ""]],
-    waveform: [13, 10, 9, 12, 11, 10, 11, 11, 9, 10, 9, 10, 12, 10, 10, 9, 11, 7, 9, 10, 13, 11, 11, 12, 11, 11, 9, 11, 11, 11, 10, 11, 10, 10, 9, 9, 7, 6, 5, 10, 11, 13, 11, 12, 12, 10, 12, 7],
+    file: "good-to-go.mp3",
+    source: "https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_2_-_07_-_Good_To_Go.ogg",
+    title: "Good to Go",
+    artist: "Josh Woodward",
+    duration: 22,
+    cues: [[1.1, "I’m here knocking at your door"], [5.76, "It’s two in the morning"], [15.18, "So let’s go out and raise some hell"]],
   },
 ];
 let trackIndex = 0;
@@ -109,17 +109,69 @@ let edgeUsed = false;
 let edgePinned = false;
 let waveformInk = getComputedStyle(display).getPropertyValue("--track-progress").trim();
 
-function drawWaveform(progress) {
-  if (!wave) return;
-  const peaks = tracks[trackIndex].waveform;
+// Match the tapered, layered line in the app’s WaveformScrubber.
+function buildWaveform(title, artist) {
+  const mask = 0xffffffffffffffffn;
+  let seed = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(title + artist)) {
+    seed = (seed ^ BigInt(byte)) * 0x100000001b3n & mask;
+  }
+  function unit() {
+    seed = (seed + 0x9e3779b97f4a7c15n) & mask;
+    let word = ((seed ^ (seed >> 30n)) * 0xbf58476d1ce4e5b9n) & mask;
+    word = ((word ^ (word >> 27n)) * 0x94d049bb133111ebn) & mask;
+    return Number((word ^ (word >> 31n)) >> 11n) / 2 ** 53;
+  }
+  const harmonics = Array.from({ length: 3 }, (_, index) => ({
+    amplitude: .18 + unit() * .22 / (index + 1),
+    frequency: 5 + unit() * 6 * (index + 1),
+    phase: unit() * 2 * Math.PI,
+  }));
   const { width, height } = wave.canvas;
-  const advance = width / peaks.length;
-  wave.clearRect(0, 0, width, height);
-  peaks.forEach((peak, index) => {
-    wave.fillStyle = index / peaks.length < progress ? waveformInk : "#6b5261";
-    wave.fillRect(index * advance, (height - peak) / 2, 2, peak);
-  });
+  const steps = Math.max(2, Math.floor(width / 2));
+  return Array.from({ length: steps + 1 }, (_, step) => {
+    const fraction = step / steps;
+    const angle = fraction * Math.PI;
+    const signal = harmonics.reduce((sum, { amplitude, frequency, phase }) =>
+      sum + amplitude * Math.sin(angle * frequency + phase), 0);
+    const y = height / 2 * (1 - signal * Math.sqrt(Math.sin(angle)));
+    return `${step === 0 ? "M" : "L"}${(fraction * width).toFixed(2)} ${y.toFixed(2)}`;
+  }).join(" ");
 }
+
+let waveformPath;
+
+function syncWaveformShape() {
+  const { title, artist } = tracks[trackIndex];
+  const shape = buildWaveform(title, artist);
+  waveformPath = new Path2D(shape);
+  const { width, height } = wave.canvas;
+  const line = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path d="${shape}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const image = `url("data:image/svg+xml,${encodeURIComponent(line)}")`;
+  sleeve.style.setProperty("--wave-image", image);
+  displayExamples.style.setProperty("--wave-image", image);
+}
+
+function drawWaveform(progress) {
+  if (!waveformPath) return;
+  const { width, height } = wave.canvas;
+  wave.clearRect(0, 0, width, height);
+  wave.lineCap = "round";
+  wave.lineJoin = "round";
+  wave.strokeStyle = "#a3899a";
+  wave.lineWidth = 1.4;
+  wave.stroke(waveformPath);
+  wave.save();
+  wave.beginPath();
+  wave.rect(0, 0, width * progress, height);
+  wave.clip();
+  wave.strokeStyle = waveformInk;
+  wave.lineWidth = 2;
+  wave.stroke(waveformPath);
+  wave.restore();
+}
+
+syncWaveformShape();
 
 function syncPosition(position = queuedSeek ?? audio.currentTime) {
   const length = Number.isFinite(audio.duration) ? audio.duration : tracks[trackIndex].duration;
@@ -128,14 +180,15 @@ function syncPosition(position = queuedSeek ?? audio.currentTime) {
   const time = (value) => `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
   elapsed.textContent = time(seconds);
   elapsed.dateTime = `PT${seconds}S`;
-  duration.textContent = time(shownLength);
-  duration.dateTime = `PT${shownLength}S`;
+  const remaining = shownLength - seconds;
+  duration.textContent = `−${time(remaining)}`;
+  duration.dateTime = `PT${remaining}S`;
   seek.max = length;
   seek.value = position;
   const progress = Math.min(position / length, 1);
   drawWaveform(progress);
   const fill = `inset(0 ${(1 - progress) * 100}% 0 0)`;
-  sleeveProgress.style.clipPath = fill;
+  sleeve.style.setProperty("--display-fill", fill);
   handoffMeter.style.clipPath = fill;
   displayExamples.style.setProperty("--display-fill", fill);
   seek.setAttribute("aria-valuetext", `${time(seconds)} of ${time(shownLength)}`);
@@ -173,21 +226,39 @@ function syncLyricVisibility() {
 function animatePlayback() {
   const length = audio.duration || tracks[trackIndex].duration;
   const progress = Math.min(1, audio.currentTime / length);
-  const peaks = tracks[trackIndex].waveform;
   if (demo.dataset.open === "true") drawWaveform(progress);
-  else {
-    if (demo.hasAttribute("data-peek")) peekProgress.style.transform = `scaleX(${progress})`;
-    const peakIndex = Math.floor(progress * (peaks.length - 1));
-    for (const [index, bar] of meterBars.entries()) {
-      const peak = peaks[(peakIndex + index * 5) % peaks.length];
-      const phase = Math.abs(Math.sin(audio.currentTime * (8 + index * 3) + index * .8));
-      bar.style.setProperty("--level", String(.16 + phase * peak / 16));
-    }
-  }
+  else if (demo.hasAttribute("data-peek")) peekProgress.style.transform = `scaleX(${progress})`;
   playbackFrame = requestAnimationFrame(animatePlayback);
 }
 
+// Sample the same eight-second motion as PulseBars.swift.
+const pulseFrames = Array.from({ length: 5 }, (_, bar) =>
+  Array.from({ length: 97 }, (_, step) => {
+    const time = step / 12;
+    const beat = Math.max(0, Math.sin(time * 2 * Math.PI)) ** 4;
+    const wobble = .5 + .5 * Math.sin(time * (5.3 + bar * 1.7) + bar * 2.1) * Math.cos(time * (2.9 + bar * .8));
+    return { transform: `scaleY(${.25 + .5 * wobble + .25 * beat})` };
+  })
+);
+let pulseAnimations = [];
+
+function syncPulseMotion() {
+  const running = !audio.paused && !audio.ended && !document.hidden && !reducedMedia.matches;
+  if (running && !pulseAnimations.length) {
+    pulseAnimations = compactMeters.flatMap(meter =>
+      [...meter.children].map((bar, index) => bar.animate(pulseFrames[index], {
+        duration: 8000,
+        iterations: Infinity,
+      }))
+    );
+  } else if (!running && pulseAnimations.length) {
+    pulseAnimations.forEach(animation => animation.cancel());
+    pulseAnimations = [];
+  }
+}
+
 function syncPlaybackMotion() {
+  syncPulseMotion();
   cancelAnimationFrame(playbackFrame);
   if (!audio.paused && !audio.ended && playerVisible && !document.hidden && !reducedMedia.matches) {
     playbackFrame = requestAnimationFrame(animatePlayback);
@@ -216,7 +287,7 @@ function publishTrack() {
   if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
   const { key, title, artist } = tracks[trackIndex];
   navigator.mediaSession.metadata = new MediaMetadata({
-    title, artist, artwork: [{ src: `img/demo-covers/${key}.png`, sizes: "300x300", type: "image/png" }],
+    title, artist, artwork: [{ src: `img/demo-covers/${key}.webp`, sizes: "420x420", type: "image/webp" }],
   });
 }
 async function playAudio() {
@@ -254,6 +325,11 @@ function selectTrack(index, { autoplay = !audio.paused && !audio.ended } = {}) {
   peekTitle.textContent = trackTitle;
   peekArtist.textContent = artist;
   playerArtist.textContent = artist;
+  syncWaveformShape();
+  for (const preview of previewTracks) {
+    preview.title.textContent = trackTitle;
+    preview.artist.textContent = artist;
+  }
   lyricsToggle.disabled = cues.length === 0;
   if (!cues.length) setReading(false);
   trackButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.track === key)));
@@ -341,7 +417,7 @@ demo.addEventListener("pointerleave", (event) => {
   hoverTimer = setTimeout(() => {
     const keyboardFocus = player.querySelector(":focus-visible") ||
       (!openedFromHover && camera.matches(":focus-visible"));
-    if (demo.dataset.open === "true" && !keyboardFocus) setOpen(false);
+    if (demo.dataset.open === "true" && openedFromHover && !keyboardFocus) setOpen(false);
     else demo.removeAttribute("data-peek");
   }, hoverLeaveGrace);
 });
@@ -533,13 +609,6 @@ let activeUtility;
 
 function selectUtility(index) {
   if (index === activeUtility) return;
-  const previous = stage.children[activeUtility];
-  const next = stage.children[index];
-  if (next?.dataset.utility === "tray") {
-    const atSelfieMatch = previous?.dataset.utility === "selfies" &&
-      previous.querySelector("video").currentTime >= 5.7;
-    next.querySelector("figure").toggleAttribute("data-match", atSelfieMatch);
-  }
   activeUtility = index;
   steps.forEach((step, i) => step.classList.toggle("is-active", i === index));
   const previewHadFocus = stage.contains(document.activeElement);
@@ -752,14 +821,31 @@ edgeTransport.addEventListener("click", toggleAudio);
 edgePlayer.querySelector(".previous").addEventListener("click", () => selectTrack((trackIndex - 1 + tracks.length) % tracks.length));
 edgePlayer.querySelector(".next").addEventListener("click", () => selectTrack((trackIndex + 1) % tracks.length));
 
-displayExamples.addEventListener("click", event => {
-  const selected = event.target.closest(".display-preview");
-  if (!selected) return;
-  const open = selected.getAttribute("aria-pressed") === "false";
-  for (const preview of displayExamples.querySelectorAll(".display-preview")) {
-    preview.setAttribute("aria-pressed", String(preview === selected && open));
-  }
-});
+for (const screen of displayScreens) {
+  const notch = screen.querySelector(".display-hardware");
+  const button = screen.querySelector(".display-preview");
+  let hoverTimer;
+
+  notch.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "mouse") return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => screen.setAttribute("data-hover-open", ""), hoverOpenDelay);
+  });
+
+  notch.addEventListener("pointerleave", () => {
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => screen.removeAttribute("data-hover-open"), hoverLeaveGrace);
+  });
+
+  button.addEventListener("click", () => {
+    clearTimeout(hoverTimer);
+    const open = button.getAttribute("aria-pressed") === "false";
+    for (const example of displayScreens) {
+      example.removeAttribute("data-hover-open");
+      example.querySelector(".display-preview").setAttribute("aria-pressed", String(example === screen && open));
+    }
+  });
+}
 
 saveLyric.addEventListener("click", () => {
   const line = lyric.textContent;
@@ -767,7 +853,7 @@ saveLyric.addEventListener("click", () => {
   const { key, title, artist } = tracks[trackIndex];
   trayCard.dataset.theme = key;
   trayCard.querySelector("blockquote").textContent = line;
-  trayCard.querySelector("small").textContent = `${title} · ${artist}`;
+  trayCard.querySelector("small").textContent = `${title} — ${artist}`;
   trayCard.hidden = false;
   if (phoneLayout.matches) toolRail.show(trayCard.closest(".utility"));
   const from = saveLyric.getBoundingClientRect();

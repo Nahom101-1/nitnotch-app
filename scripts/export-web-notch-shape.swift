@@ -70,7 +70,7 @@ struct ExportWebNotchShape {
         print("""
         /* Generated from components/Notch/NotchShape.swift by scripts/export-web-notch-shape.swift. */
         @supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
-          .demo .demo-player, .demo[data-open="false"] .demo-player, .camera::after {
+          .demo .demo-player, .demo[data-open="false"] .demo-player, .camera::after, .showcase-player, .display-hardware {
             clip-path: shape(
               \(commands.joined(separator: ",\n      "))
             );
