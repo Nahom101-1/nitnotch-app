@@ -342,6 +342,38 @@
   text-underline-offset: .22em;
 }
 .release-notes:hover { color: var(--room-light); }
+.brew {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--room-line);
+  border-radius: 12px;
+  width: fit-content;
+}
+.brew code {
+  overflow-x: auto;
+  color: var(--room-light);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+.brew-copy {
+  flex: none;
+  min-height: 32px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--room-line);
+  color: var(--room-light);
+  font: inherit;
+  font-size: .8125rem;
+  cursor: pointer;
+}
+.brew-copy:hover { background: color-mix(in srgb, var(--room-line) 60%, var(--room-light)); }
+.brew-copy:focus-visible { outline: var(--ring); outline-offset: 2px; }
 .help h2 {
   margin-bottom: 9px;
   font-size: clamp(1.125rem, 1.55vw, 1.45rem);

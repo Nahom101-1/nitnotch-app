@@ -907,12 +907,6 @@ details p { color: var(--muted); max-width: 54ch; padding: 0 20px 16px 0; }
   @keyframes record-turn { to { rotate: 360deg; } }
 }
 
-.confirmation { max-width: 660px; padding-block: var(--section); }
-.confirmation img { margin-bottom: 20px; }
-.confirmation p { margin-block: 20px; }
-.confirmation li { margin-block: 5px; }
-.confirmation .button { margin-top: 20px; }
-
 
 @media (min-width: 920px) {
   .demo {

@@ -2,16 +2,23 @@
 const CONFIG = {
   // The newest release's DMG, from the public releases repo
   download: "https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg",
-  // Polar checkout link; empty hides the Buy button
-  buy: "",
+  // The source code
+  source: "https://github.com/Nahom101-1/nitnotch-app",
   version: "0.9.5",
 };
 
 for (const link of document.querySelectorAll("[data-download]")) link.href = CONFIG.download;
-const buyLink = document.querySelector("[data-buy]");
-if (CONFIG.buy) {
-  buyLink.href = CONFIG.buy;
-  buyLink.hidden = false;
+for (const link of document.querySelectorAll("[data-source]")) link.href = CONFIG.source;
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = "Copy"; }, 1600);
+    } catch {
+      getSelection().selectAllChildren(document.getElementById(button.dataset.copy));
+    }
+  });
 }
 for (const version of document.querySelectorAll("[data-version]")) version.textContent = CONFIG.version;
 

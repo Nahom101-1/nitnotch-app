@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NitNotch | Music, alerts and files in your Mac’s notch</title>
-  <meta name="description" content="NitNotch puts what’s playing, alerts from Claude Code, Codex and zsh, and a clipboard and file tray in your MacBook’s notch. Free during beta.">
+  <meta name="description" content="NitNotch puts what’s playing, alerts from Claude Code, Codex and zsh, and a clipboard and file tray in your MacBook’s notch. Free and open source.">
   <meta name="theme-color" content="#f2ebdd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0b0a0f" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:title" content="NitNotch | Music, alerts and files in your Mac’s notch">
-  <meta property="og:description" content="What’s playing, Claude Code and terminal alerts, and a file tray, in your MacBook’s notch. Free during beta.">
+  <meta property="og:description" content="What’s playing, Claude Code and terminal alerts, and a file tray, in your MacBook’s notch. Free and open source.">
   <meta property="og:image" content="https://nitnotch.nahom.no/img/og.png">
   <meta property="og:image:alt" content="The NitNotch music player open in the MacBook notch">
   <link rel="icon" href="img/favicon.png">
@@ -151,7 +151,7 @@
         </div>
         <div class="hero-action">
           <a class="button" data-download aria-describedby="hero-platform" href="https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg">Download for Mac</a>
-          <p class="hero-platform" id="hero-platform">macOS 14 or later<span class="festive-only"> · Christmas lights can be turned off in Settings</span></p>
+          <p class="hero-platform" id="hero-platform">Free and open source · macOS 14 or later<span class="festive-only"> · Christmas lights can be turned off in Settings</span></p>
         </div>
       </div>
     </section>
@@ -360,8 +360,13 @@
         <div class="install-actions">
           <a class="button" data-download href="https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg">Download for Mac</a>
           <a class="release-notes" href="https://github.com/Nahom101-1/nitnotch-releases/releases/latest">Release notes <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h8v8M13 3l-9 9"/></svg></a>
+          <a class="release-notes" data-source href="https://github.com/Nahom101-1/nitnotch-app">Source code <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h8v8M13 3l-9 9"/></svg></a>
         </div>
-        <p class="requirements">Free during beta · v<span data-version>0.9.4</span> · macOS 14+ on Apple silicon and Intel.<br>Light on your Mac: under 1% CPU at rest and under 100 MB of memory.</p>
+        <div class="brew">
+          <code id="brew-command">brew install --cask nahom101-1/tap/nitnotch</code>
+          <button type="button" class="brew-copy" data-copy="brew-command" aria-label="Copy the Homebrew command">Copy</button>
+        </div>
+        <p class="requirements">Free and open source (GPL-3.0) · v<span data-version>0.9.5</span> · macOS 14+ on Apple silicon and Intel.<br>Light on your Mac: under 1% CPU at rest and under 100 MB of memory.</p>
       </div>
       <div class="help">
         <h2>Support</h2>
@@ -372,6 +377,7 @@
         <details id="install-guide">
           <summary>How to install</summary>
           <p><strong>NitNotch.dmg</strong> contains the app. Drag it into <strong>Applications</strong>. The notch appears at the top of your screen.</p>
+          <p>With Homebrew: <code>brew install --cask nahom101-1/tap/nitnotch</code>. NitNotch updates itself either way.</p>
         </details>
         <details id="help">
           <summary>Help and feedback</summary>
@@ -379,8 +385,8 @@
           <p>For other questions, choose Send Feedback in the NitNotch menu.</p>
         </details>
         <details id="price">
-          <summary>Pricing after beta</summary>
-          <p>After beta, NitNotch is $4.99 a year for up to three Macs, with a 3-day trial. There’s no automatic charge after the trial. To cancel a subscription, open Licence in NitNotch settings and choose Manage Subscription. <a data-buy hidden>Buy now</a></p>
+          <summary>Is it free?</summary>
+          <p>Yes. NitNotch is free and open source under the GNU GPL v3: no trial, no subscription, no account. The code is on <a href="https://github.com/Nahom101-1/nitnotch-app">GitHub</a>; issues and pull requests are welcome.</p>
         </details>
         <details id="privacy">
           <summary>Privacy</summary>
