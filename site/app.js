@@ -4,7 +4,7 @@ const CONFIG = {
   download: "https://github.com/Nahom101-1/nitnotch-releases/releases/latest/download/NitNotch.dmg",
   // The source code
   source: "https://github.com/Nahom101-1/nitnotch-app",
-  version: "0.9.5",
+  version: "0.9.6",
 };
 
 for (const link of document.querySelectorAll("[data-download]")) link.href = CONFIG.download;
