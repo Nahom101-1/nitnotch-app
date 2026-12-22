@@ -2,8 +2,8 @@
 //  AboutSettings.swift
 //  NitNotch
 //
-//  Version, feedback, privacy, and the licence agreement and third-party notices that
-//  ship inside the app.
+//  Version, feedback, privacy, and the licence and third-party notices that ship inside
+//  the app, with a link to the source.
 //
 
 import Defaults
@@ -47,13 +47,14 @@ struct AboutSettings: View {
             }
 
             Section {
-                Text("© 2026 Nahom Berhane Admasu. All rights reserved.")
+                Text("© 2026 Nahom Berhane Admasu")
                     .fixedSize(horizontal: false, vertical: true)
-                Text("NitNotch is licensed to you under its licence agreement. It includes open-source components, listed with their licences in the third-party notices.")
+                Text("NitNotch is free software under the GNU General Public License v3. It includes open-source components, listed with their licences in the third-party notices.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Button("Licence Agreement") { shownLicence = .agreement }
+                    Button("Source Code") { NSWorkspace.shared.open(LicenceFile.sourceURL) }
+                    Button("Licence") { shownLicence = .licence }
                     Button("Notice") { shownLicence = .notice }
                     Button("Third-Party Notices") { shownLicence = .thirdParty }
                 }
@@ -68,15 +69,17 @@ struct AboutSettings: View {
 }
 
 enum LicenceFile: String, Identifiable {
-    case agreement = "LICENSE"
+    case licence = "LICENSE"
     case notice = "NOTICE"
     case thirdParty = "THIRD_PARTY_LICENSES"
+
+    static let sourceURL = URL(string: "https://github.com/Nahom101-1/nitnotch-app")!
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .agreement: "Licence Agreement"
+        case .licence: "Licence"
         case .notice: "Notice"
         case .thirdParty: "Third-Party Notices"
         }

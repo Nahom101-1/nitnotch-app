@@ -4,7 +4,7 @@
 #   scripts/stats            every release, its files and download counts
 #
 # Counts are raw: every download, including repeats and update checks that download.
-# For active users and feature use, see TelemetryDeck; for trials and sales, Polar.
+# For active users and feature use, see TelemetryDeck.
 
 set -euo pipefail
 REPO="${NITNOTCH_RELEASES_REPO:-Nahom101-1/nitnotch-releases}"

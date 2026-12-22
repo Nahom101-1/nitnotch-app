@@ -50,8 +50,6 @@ enum GlyphResolver {
             if let ping = PingCenter.shared.current, ping.prominent, ping.isActionable { return .ping(ping.status) }
             return nil
         }
-        // After the trial, the closed notch is a plain notch
-        guard !LicenceStore.shared.isLocked else { return nil }
         let coordinator = NotchCoordinator.shared
         let music = MusicManager.shared
 
@@ -106,7 +104,6 @@ final class GlyphSources: ObservableObject {
             TrackChangeFlash.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             MusicFeedback.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             ClosedLyricsModel.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
-            LicenceStore.shared.objectWillChange.map { _ in }.eraseToAnyPublisher(),
             Defaults.publisher(.christmasTheme).map { _ in }.eraseToAnyPublisher(),
         ]
         Publishers.MergeMany(publishers)

@@ -19,7 +19,6 @@ struct NitNotchApp: App {
 
     var body: some Scene {
         MenuBarExtra("NitNotch", image: "MenuBarIcon", isInserted: $showMenuBarIcon) {
-            LicenceMenuItem()
             Button("Settings") {
                 DispatchQueue.main.async { SettingsWindowController.shared.showWindow() }
             }
@@ -109,7 +108,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SpotifyStore.shared.start()
         ClosedLyricsModel.shared.start()
         Metrics.shared.start()
-        LicenceStore.shared.start()
         ClipboardWatcher.shared.start()
         FolderWatcher.screenshots.start()
         FolderWatcher.downloads.start()

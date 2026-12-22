@@ -13,14 +13,6 @@
 			</array>
 		</dict>
 	</array>
-	<key>NitPolarOrganizationID</key>
-	<string>$(NITNOTCH_POLAR_ORG_ID)</string>
-	<key>NitPolarAPIBase</key>
-	<string>$(NITNOTCH_POLAR_API_BASE)</string>
-	<key>NitCheckoutURL</key>
-	<string>$(NITNOTCH_CHECKOUT_URL)</string>
-	<key>NitCustomerPortalURL</key>
-	<string>$(NITNOTCH_PORTAL_URL)</string>
 	<key>NitFeedbackURL</key>
 	<string>$(NITNOTCH_FEEDBACK_URL)</string>
 	<key>SUFeedURL</key>

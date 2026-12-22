@@ -9,14 +9,9 @@ import Defaults
 import SwiftUI
 
 enum SettingsPageID: String, CaseIterable, Identifiable {
-    case general, music, look, indicators, calendar, shelf, developer, licence, about
+    case general, music, look, indicators, calendar, shelf, developer, about
 
     var id: Self { self }
-
-    /// The pages this build shows: Licence only when it sells licences.
-    @MainActor static var visible: [SettingsPageID] {
-        allCases.filter { $0 != .licence || LicenceStore.shared.config.isConfigured }
-    }
 
     var title: String {
         switch self {
@@ -27,7 +22,6 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .calendar: "Calendar"
         case .shelf: "Tray"
         case .developer: "Developer"
-        case .licence: "Licence"
         case .about: "About"
         }
     }
@@ -41,7 +35,6 @@ enum SettingsPageID: String, CaseIterable, Identifiable {
         case .calendar: "calendar"
         case .shelf: "tray.full"
         case .developer: "terminal"
-        case .licence: "key"
         case .about: "info.circle"
         }
     }
@@ -62,7 +55,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsPageID.visible, selection: $navigation.page) { page in
+            List(SettingsPageID.allCases, selection: $navigation.page) { page in
                 Label(page.title, systemImage: page.symbol)
                     .tag(page)
             }
@@ -77,7 +70,6 @@ struct SettingsView: View {
             case .calendar: CalendarSettings()
             case .shelf: ShelfSettings()
             case .developer: DeveloperSettings()
-            case .licence: LicenceSettings()
             case .about: AboutSettings()
             }
         }

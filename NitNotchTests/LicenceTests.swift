@@ -2,7 +2,7 @@
 //  LicenceTests.swift
 //  NitNotchTests
 //
-//  The app ships its licence agreement and the third-party notices (whose licences
+//  The app ships its licence (GPL-3.0) and the third-party notices (whose licences
 //  require them) as resources, and About shows them.
 //
 
@@ -10,10 +10,10 @@ import XCTest
 @testable import NitNotch
 
 final class LicenceTests: XCTestCase {
-    func testLicenceAgreementShipsInTheApp() throws {
-        let text = try XCTUnwrap(LicenceFile.agreement.text)
-        XCTAssertTrue(text.contains("END-USER LICENCE AGREEMENT"))
-        XCTAssertTrue(text.contains("Nahom Berhane Admasu"))
+    func testLicenceShipsInTheApp() throws {
+        let text = try XCTUnwrap(LicenceFile.licence.text)
+        XCTAssertTrue(text.contains("GNU GENERAL PUBLIC LICENSE"))
+        XCTAssertTrue(text.contains("Version 3, 29 June 2007"))
     }
 
     func testThirdPartyNoticesCoverEveryPackage() throws {
@@ -27,6 +27,7 @@ final class LicenceTests: XCTestCase {
 
     func testNoticeShipsInTheApp() throws {
         let text = try XCTUnwrap(LicenceFile.notice.text)
-        XCTAssertTrue(text.contains("All rights reserved"))
+        XCTAssertTrue(text.contains("Nahom Berhane Admasu"))
+        XCTAssertTrue(text.contains("GNU General Public License"))
     }
 }

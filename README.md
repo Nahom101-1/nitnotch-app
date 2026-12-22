@@ -21,6 +21,16 @@ nothing plays, it stays a quiet black notch.
 
 Everything moves on one set of springs and respects Reduce Motion.
 
+## Install
+
+```bash
+brew install --cask nahom101-1/tap/nitnotch
+```
+
+Or download the DMG from [nitnotch.nahom.no](https://nitnotch.nahom.no). NitNotch is free and
+updates itself. Builds aren't notarised yet, so on first launch allow it in System Settings →
+Privacy & Security.
+
 ## Requirements
 
 - macOS 14 Sonoma or later (Liquid Glass on macOS 26)
@@ -29,8 +39,8 @@ Everything moves on one set of springs and respects Reduce Motion.
 ## Building
 
 ```bash
-git clone https://github.com/Nahom101-1/nitnotch.git
-cd nitnotch
+git clone https://github.com/Nahom101-1/nitnotch-app.git
+cd nitnotch-app
 open NitNotch.xcodeproj   # Xcode 26 or later, then ⌘R
 ```
 
@@ -66,8 +76,7 @@ flashes a ping in the notch when a terminal command finishes.
 
 ## Licence
 
-© 2026 Nahom Berhane Admasu. All rights reserved. NitNotch is proprietary software, licensed
-under its [licence agreement](LICENSE); the source is not open. Third-party components and their
-licences are listed in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
-
-Betas 0.9.0 to 0.9.2 were released under the GNU GPL v3; those copies remain under it.
+© 2026 Nahom Berhane Admasu. NitNotch is free software under the
+[GNU General Public License v3](LICENSE) or later. It began as a modified copy of
+[Boring Notch](https://github.com/TheBoredTeam/boring.notch) (GPL-3.0). Third-party components
+and their licences are listed in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).

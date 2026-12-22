@@ -25,7 +25,7 @@ elif [ -z "${CI:-}" ]; then
 fi
 APPCAST="${NITNOTCH_APPCAST_FILE:-site/appcast.xml}"
 
-: "${NITNOTCH_GITHUB_REPO:=Nahom101-1/nitnotch}"
+: "${NITNOTCH_GITHUB_REPO:=Nahom101-1/nitnotch-releases}"
 # Minutes since 2025, UTC: always increases, whatever the git history
 BUILD="$(( ($(date -u +%s) - 1735689600) / 60 ))"
 ARCHIVE="$DIST/NitNotch.xcarchive"
@@ -56,10 +56,6 @@ xcodebuild archive -quiet \
   -project NitNotch.xcodeproj -scheme NitNotch -configuration Release \
   -archivePath "$ARCHIVE" -derivedDataPath "$DERIVED" \
   MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
-  NITNOTCH_POLAR_ORG_ID="${NITNOTCH_POLAR_ORG_ID:-}" \
-  NITNOTCH_POLAR_API_BASE="${NITNOTCH_POLAR_API_BASE:-}" \
-  NITNOTCH_CHECKOUT_URL="${NITNOTCH_CHECKOUT_URL:-}" \
-  NITNOTCH_PORTAL_URL="${NITNOTCH_PORTAL_URL:-}" \
   NITNOTCH_TELEMETRY_APP_ID="${NITNOTCH_TELEMETRY_APP_ID:-}" \
   NITNOTCH_FEEDBACK_URL="${NITNOTCH_FEEDBACK_URL:-}" \
   NITNOTCH_APPCAST_URL="${NITNOTCH_APPCAST_URL:-}" \
@@ -154,3 +150,4 @@ echo "To publish (after checking the DMG):"
 echo "  gh release create v$VERSION \"$DMG\" \"$DIST/NitNotch.dmg\" --repo $NITNOTCH_GITHUB_REPO --title \"NitNotch $VERSION\" --notes \"$NOTES\""
 echo "  git -C \"$(dirname "$APPCAST")\" add \"$(basename "$APPCAST")\" && git -C \"$(dirname "$APPCAST")\" commit -m \"NitNotch $VERSION\" && git -C \"$(dirname "$APPCAST")\" push"
 echo "Then publish the site (it now shows $VERSION): scripts/deploy-site"
+echo "And point Homebrew at it: scripts/update-cask $VERSION"

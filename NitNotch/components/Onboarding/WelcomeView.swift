@@ -29,13 +29,6 @@ struct WelcomeView: View {
             }
             .opacity(appeared ? 1 : 0)
             Spacer()
-            if LicenceStore.shared.config.isConfigured {
-                Text("Free for \(LicenceStore.trialDays) days, then \(LicenceStore.shared.config.price). No card needed to try it.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(NitTheme.moon.opacity(0.5))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 36)
-            }
             Button(action: onGetStarted) {
                 Text("Get Started")
                     .font(.system(size: NitTheme.Size.body, weight: .semibold))

@@ -19,6 +19,19 @@ Watch it in GitHub → Actions → Release. When it's green:
 
 To build locally instead (no publishing): `scripts/release.sh 1.2.3`, which reads `release.env`.
 
+### Homebrew
+
+The cask lives in [Nahom101-1/homebrew-tap](https://github.com/Nahom101-1/homebrew-tap)
+(`Casks/nitnotch.rb`); users install with `brew install --cask nahom101-1/tap/nitnotch`. Once the
+DMG is published, point the cask at it:
+
+```sh
+scripts/update-cask 1.2.3
+```
+
+Installed copies update themselves through Sparkle (`auto_updates true`), so the cask only
+matters for new installs. The official homebrew/cask needs a notarised app (section 4).
+
 ## One-time setup
 
 Set these once. Values marked *variable* go in GitHub → Settings → Secrets and variables → Actions
@@ -51,17 +64,12 @@ $BIN/generate_keys -x /tmp/sparkle.key && gh secret set SPARKLE_PRIVATE_KEY < /t
 **Back up the private key** (for example in a password manager). Losing it means installed copies
 can't verify future updates.
 
-### 3. Selling (Polar) and the rest
+### 3. The rest
 
 | Name | Kind | Value |
 |---|---|---|
-| `NITNOTCH_POLAR_ORG_ID` | variable | Polar → Settings → General |
-| `NITNOTCH_CHECKOUT_URL` | variable | the checkout link (`https://buy.polar.sh/polar_cl_…`) |
-| `NITNOTCH_PORTAL_URL` | variable | `https://polar.sh/nitnotch/portal` |
 | `NITNOTCH_TELEMETRY_APP_ID` | variable | TelemetryDeck app ID (optional) |
 | `NITNOTCH_FEEDBACK_URL` | variable | the deployed feedback worker (`server/feedback-worker`) |
-
-Also put the checkout link in `site/app.js` (`CONFIG.buy`) so the website's Buy buttons show.
 
 ### 4. Signing and notarisation (Apple Developer ID, $99/year)
 
@@ -87,4 +95,4 @@ update. With it:
 - **Website** (`site.yml`): when `site/` changes on `main`, redeploys the site together with the latest
   release's downloads, so editing the page never takes the DMG offline.
 
-NitNotch is proprietary (see `LICENSE`); releases ship the app only, no source.
+NitNotch is free software under the GPL-3.0 (see `LICENSE`); the source is this repo.

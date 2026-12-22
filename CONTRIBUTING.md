@@ -29,7 +29,7 @@ are listed file by file in the project.
 ## Pull requests
 
 Describe the change, include a screenshot or recording for anything visible, and link the issue
-it closes. By contributing you agree that Nahom Berhane Admasu may use, change and distribute your work as part of NitNotch under any licence.
+it closes. Contributions are licensed under the GNU GPL v3 or later, like the rest of NitNotch.
 
 ## Reporting bugs
 

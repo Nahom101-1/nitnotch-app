@@ -4,8 +4,8 @@
 //
 //  One notch: the black shape at the top of the screen and everything in it. Closed, it
 //  shows a glyph row (music, a timer, an alert…), maybe a peek or the lyrics under it.
-//  Open, a header with tabs and the tab's page (music, Tray, calendar), or the paywall or
-//  a call check when those take over. Hover opens it, leaving closes it; drags, scrolls,
+//  Open, a header with tabs and the tab's page (music, Tray, calendar), or a call check
+//  when one takes over. Hover opens it, leaving closes it; drags, scrolls,
 //  clicks and Escape do the rest.
 //
 
@@ -19,7 +19,6 @@ struct ContentView: View {
     @ObservedObject private var music = MusicManager.shared
     /// Any change to what the closed notch could show redraws it.
     @ObservedObject private var glyphSources = GlyphSources.shared
-    @ObservedObject private var licence = LicenceStore.shared
     @ObservedObject private var callCheck = CallCheck.shared
 
     @Default(.extendHoverArea) private var extendHoverArea
@@ -229,12 +228,10 @@ struct ContentView: View {
         }
     }
 
-    /// The open notch's page: the paywall or a call check if they're up, else the tab.
+    /// The open notch's page: the call check if it's up, else the tab.
     @ViewBuilder
     private var page: some View {
-        if licence.isLocked {
-            PaywallCard().notchReveal(.text).transition(.opacity)
-        } else if callCheck.meeting != nil {
+        if callCheck.meeting != nil {
             CallCheckView().notchReveal(.text).transition(.opacity)
         } else {
             switch coordinator.currentView {

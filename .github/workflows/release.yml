@@ -1,7 +1,7 @@
 # Builds and publishes a release when a version tag is pushed (scripts/version tag).
 #
 # Repository variables (Settings → Secrets and variables → Actions → Variables):
-#   NITNOTCH_POLAR_ORG_ID, NITNOTCH_CHECKOUT_URL, NITNOTCH_PORTAL_URL, NITNOTCH_TELEMETRY_APP_ID,
+#   NITNOTCH_TELEMETRY_APP_ID,
 #   NITNOTCH_FEEDBACK_URL, NITNOTCH_SPARKLE_PUBLIC_KEY, NITNOTCH_SITE_URL (e.g. https://nitnotch.pages.dev),
 #   and with a Developer ID: NITNOTCH_SIGN_IDENTITY, NITNOTCH_TEAM_ID
 # Secrets:
@@ -21,9 +21,6 @@ jobs:
   release:
     runs-on: macos-26
     env:
-      NITNOTCH_POLAR_ORG_ID: ${{ vars.NITNOTCH_POLAR_ORG_ID }}
-      NITNOTCH_CHECKOUT_URL: ${{ vars.NITNOTCH_CHECKOUT_URL }}
-      NITNOTCH_PORTAL_URL: ${{ vars.NITNOTCH_PORTAL_URL }}
       NITNOTCH_TELEMETRY_APP_ID: ${{ vars.NITNOTCH_TELEMETRY_APP_ID }}
       NITNOTCH_FEEDBACK_URL: ${{ vars.NITNOTCH_FEEDBACK_URL }}
       NITNOTCH_SPARKLE_PUBLIC_KEY: ${{ vars.NITNOTCH_SPARKLE_PUBLIC_KEY }}

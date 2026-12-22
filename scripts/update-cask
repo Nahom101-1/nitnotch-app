@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Points the Homebrew cask at a published release: version and the DMG's sha256, in the
+# tap repo (brew install --cask nahom101-1/tap/nitnotch).
+#
+#   scripts/update-cask 1.2.3        after gh release create v1.2.3 …
+#
+# Hashes dist/NitNotch-<version>.dmg if it's there, else downloads the published one.
+
+set -euo pipefail
+
+VERSION="${1:?Usage: scripts/update-cask <version>}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TAP="${NITNOTCH_TAP_REPO:-https://github.com/Nahom101-1/homebrew-tap.git}"
+RELEASES="${NITNOTCH_GITHUB_REPO:-Nahom101-1/nitnotch-releases}"
+DMG="$ROOT/dist/NitNotch-$VERSION.dmg"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+if [ ! -f "$DMG" ]; then
+  DMG="$WORK/NitNotch-$VERSION.dmg"
+  curl -fsSL -o "$DMG" "https://github.com/$RELEASES/releases/download/v$VERSION/NitNotch-$VERSION.dmg"
+fi
+SHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
+
+git clone -q --depth 1 "$TAP" "$WORK/tap"
+CASK="$WORK/tap/Casks/nitnotch.rb"
+sed -i '' -E "s/^  version \"[^\"]*\"/  version \"$VERSION\"/; s/^  sha256 \"[^\"]*\"/  sha256 \"$SHA\"/" "$CASK"
+
+git -C "$WORK/tap" add Casks/nitnotch.rb
+if git -C "$WORK/tap" diff --cached --quiet; then
+  echo "The cask is already at $VERSION."
+else
+  git -C "$WORK/tap" commit -qm "nitnotch $VERSION"
+  git -C "$WORK/tap" push -q
+  echo "Cask updated to $VERSION ($SHA)."
+fi
