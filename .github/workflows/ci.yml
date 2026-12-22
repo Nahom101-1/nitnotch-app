@@ -19,7 +19,7 @@ jobs:
   build-and-test:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build
         run: xcodebuild -project NitNotch.xcodeproj -scheme NitNotch -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Test
@@ -33,7 +33,7 @@ jobs:
       group: deploy-site
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Publish the website
         env:
           SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
